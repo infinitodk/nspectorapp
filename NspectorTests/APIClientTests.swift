@@ -8,6 +8,16 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDevelopmentRegion") as? String, "sv")
     }
 
+    func testAppDeclaresAllOrientationsForIPadMultitasking() {
+        let orientations = Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String]
+        XCTAssertEqual(Set(orientations ?? []), Set([
+            "UIInterfaceOrientationPortrait",
+            "UIInterfaceOrientationPortraitUpsideDown",
+            "UIInterfaceOrientationLandscapeLeft",
+            "UIInterfaceOrientationLandscapeRight"
+        ]))
+    }
+
     func testRequiresHTTPSWithoutEmbeddedCredentialsOrPaths() throws {
         XCTAssertEqual(try APIClient.serverURL(" https://example.com/ ").host, "example.com")
         for address in ["http://example.com", "example.com", "https://user:pass@example.com", "https://example.com/api", "https://example.com?token=secret"] {
