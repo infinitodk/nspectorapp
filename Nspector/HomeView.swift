@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var tab: AppTab = .overview
     @State private var inspectionFilter = "all"
     @State private var projectFilter = "all"
+    @State private var hideTabBar = false
     @Environment(SessionStore.self) private var store
     var body: some View {
         Group {
@@ -27,24 +28,27 @@ struct HomeView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(AppTab.allCases, id: \.self) { item in
-                    Button {
-                        if item == .inspections { inspectionFilter = "all" }
-                        if item == .projects { projectFilter = "all" }
-                        tab = item
-                    } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: item.icon).font(.system(size: 22, weight: tab == item ? .semibold : .regular))
-                            Text(item.title).font(.system(size: 11, weight: tab == item ? .bold : .medium))
-                        }.foregroundStyle(tab == item ? NSP.navy : NSP.muted)
-                            .frame(maxWidth: .infinity).frame(minHeight: 58)
-                    }.buttonStyle(.plain).accessibilityIdentifier("tab.\(item.rawValue)")
-                        .accessibilityAddTraits(tab == item ? .isSelected : [])
-                }
-            }.padding(.horizontal, 8).padding(.top, 5)
-                .background(.white).overlay(alignment: .top) { NSP.line.frame(height: 1) }
+            if !hideTabBar {
+                HStack(spacing: 0) {
+                    ForEach(AppTab.allCases, id: \.self) { item in
+                        Button {
+                            if item == .inspections { inspectionFilter = "all" }
+                            if item == .projects { projectFilter = "all" }
+                            tab = item
+                        } label: {
+                            VStack(spacing: 5) {
+                                Image(systemName: item.icon).font(.system(size: 22, weight: tab == item ? .semibold : .regular))
+                                Text(item.title).font(.system(size: 11, weight: tab == item ? .bold : .medium))
+                            }.foregroundStyle(tab == item ? NSP.navy : NSP.muted)
+                                .frame(maxWidth: .infinity).frame(minHeight: 58)
+                        }.buttonStyle(.plain).accessibilityIdentifier("tab.\(item.rawValue)")
+                            .accessibilityAddTraits(tab == item ? .isSelected : [])
+                    }
+                }.padding(.horizontal, 8).padding(.top, 5)
+                    .background(.white).overlay(alignment: .top) { NSP.line.frame(height: 1) }
+            }
         }
+        .onPreferenceChange(AppTabBarHiddenKey.self) { hideTabBar = $0 }
         .id(store.selectedSpace?.id)
     }
 }

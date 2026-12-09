@@ -44,6 +44,10 @@ struct APIClient {
             request.httpBody = try JSONEncoder().encode(body)
         }
         let (data, response) = try await session.data(for: request)
+        try validate(data: data, response: response)
+        return data
+    }
+    func validate(data: Data, response: URLResponse) throws {
         guard let response = response as? HTTPURLResponse else { throw APIError(status: 0, message: "Servern svarade inte.") }
         guard (200..<300).contains(response.statusCode) else {
             let payload = try? JSONDecoder().decode(ServerError.self, from: data)
@@ -55,8 +59,8 @@ struct APIClient {
             }
             throw APIError(status: response.statusCode, message: message)
         }
-        return data
     }
+
 }
 
 private struct ServerError: Decodable {

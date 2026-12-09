@@ -43,6 +43,7 @@ final class SessionStore {
     var client: APIClient?
     var isRestoring = true
     var restorationError: String?
+    var messageDrafts: [String: MessageDraft] = [:]
     private let keychain = KeychainStore()
     private let networkSession: URLSession
     private let persistsSession: Bool
@@ -105,6 +106,10 @@ final class SessionStore {
 
     private func clear() {
         if persistsSession { keychain.clear() }
+        for draft in messageDrafts.values {
+            for file in draft.files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+        }
+        messageDrafts = [:]
         account = nil
         client = nil
         spaces = []

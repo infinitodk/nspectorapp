@@ -129,7 +129,8 @@ struct MessageThread: Decodable, Identifiable {
     let date: String?
     let waiting: Bool
     let unread: Bool
-    let webUrl: URL
+    let webUrl: URL?
+    var kind: String? = nil
     var initials: String { author.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined() }
 }
 
