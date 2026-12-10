@@ -1,9 +1,10 @@
 import XCTest
 
 final class LoginUITests: XCTestCase {
-    private func app() -> XCUIApplication {
+    private func app(isOverlatelse: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["NSPECTOR_UI_TESTING"] = "1"
+        if isOverlatelse { app.launchEnvironment["NSPECTOR_TEST_OB"] = "1" }
         app.launch()
         return app
     }
@@ -49,6 +50,7 @@ final class LoginUITests: XCTestCase {
         app.buttons["inspection.findings"].tap()
         XCTAssertTrue(app.staticTexts["Spricka i kakel vid golvbrunnen."].waitForExistence(timeout: 10))
         capture("05-findings", app: app)
+        app.buttons["navigation.back"].tap()
         app.buttons["tab.projects"].tap()
         XCTAssertTrue(app.staticTexts["Biblioteksgatan 29"].waitForExistence(timeout: 10))
         capture("06-projects", app: app)
@@ -180,6 +182,55 @@ final class LoginUITests: XCTestCase {
         app.buttons["login.email"].tap()
         XCTAssertEqual(app.textFields["login.email.field"].value as? String, "anna@example.com")
         XCTAssertFalse(app.buttons["login.submit"].isEnabled)
+    }
+
+    func testNativeFieldworkCreatesRoomFaultAndCompletesInspection() {
+        let app = app()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10)); app.buttons["login.email"].tap()
+        let email = app.textFields["login.email.field"]; XCTAssertTrue(email.waitForExistence(timeout: 10)); email.tap(); email.typeText("ios@example.com")
+        let password = app.secureTextFields["login.password.field"]; password.tap(); password.typeText("test-password\n")
+        XCTAssertTrue(app.buttons["tab.inspections"].waitForExistence(timeout: 10)); app.buttons["tab.inspections"].tap()
+        app.staticTexts["Lovisagatan 2"].firstMatch.tap(); app.buttons["inspection.findings"].tap()
+        XCTAssertTrue(app.buttons["work.start"].waitForExistence(timeout: 10)); app.buttons["work.start"].tap()
+        app.buttons["work.add-room"].tap()
+        let name = app.textFields["room.name"]; XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Badrum entréplan")
+        app.buttons["room.save"].tap()
+        XCTAssertTrue(app.buttons["work.scan-room"].waitForExistence(timeout: 10))
+        app.buttons["work.scan-room"].tap()
+        XCTAssertTrue(app.otherElements["roomscan.unsupported"].waitForExistence(timeout: 10) || app.staticTexts["LiDAR krävs för att skanna"].exists)
+        capture("24-lidar-device-fallback", app: app)
+        app.buttons["Stäng"].tap()
+        XCTAssertTrue(app.buttons["work.add-finding"].waitForExistence(timeout: 10)); app.buttons["work.add-finding"].tap()
+        let text = app.textViews["entry.text"]; XCTAssertTrue(text.waitForExistence(timeout: 10)); text.tap(); text.typeText("Spricka vid golvbrunnen på entréplan.")
+        app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["Spricka vid golvbrunnen på entréplan."].waitForExistence(timeout: 10))
+        capture("21-native-fieldwork", app: app)
+        app.swipeUp()
+        app.buttons["work.review"].tap()
+        XCTAssertTrue(app.buttons["work.finish"].waitForExistence(timeout: 10)); app.buttons["work.finish"].tap()
+        app.alerts.buttons["Färdigställ"].tap()
+        XCTAssertTrue(app.staticTexts["Besiktningen är slutförd"].waitForExistence(timeout: 10))
+        capture("22-inspection-complete", app: app)
+    }
+
+    func testOverlatelseRecordsRiskAnalysisNatively() {
+        let app = app(isOverlatelse: true)
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10)); app.buttons["login.email"].tap()
+        let email = app.textFields["login.email.field"]; XCTAssertTrue(email.waitForExistence(timeout: 10)); email.tap(); email.typeText("ios@example.com")
+        let password = app.secureTextFields["login.password.field"]; password.tap(); password.typeText("test-password\n")
+        XCTAssertTrue(app.buttons["tab.inspections"].waitForExistence(timeout: 10)); app.buttons["tab.inspections"].tap()
+        app.staticTexts["Lovisagatan 2"].firstMatch.tap(); app.buttons["inspection.findings"].tap()
+        XCTAssertTrue(app.buttons["work.rooms"].waitForExistence(timeout: 10)); app.buttons["work.rooms"].tap(); app.buttons["Skyddsrumsdel"].tap()
+        app.buttons["work.add-note"].tap()
+        let text = app.textViews["entry.text"]; XCTAssertTrue(text.waitForExistence(timeout: 10)); text.tap(); text.typeText("Fuktspår vid golvanslutning.")
+        app.buttons["entry.keyboard.done"].tap()
+        app.swipeUp()
+        app.switches["entry.risk"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let risk = app.textViews["entry.risk-text"]; XCTAssertTrue(risk.waitForExistence(timeout: 10)); risk.tap(); risk.typeText("Risk för dold fuktskada.")
+        app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["Fuktspår vid golvanslutning."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Risk för dold fuktskada."].exists)
+        capture("23-overlatelse-risk-analysis", app: app)
     }
 
 }

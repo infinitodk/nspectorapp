@@ -442,7 +442,7 @@ private struct SMSRecipientsView: View {
     }
 }
 
-private struct MessageCamera: UIViewControllerRepresentable {
+struct MessageCamera: UIViewControllerRepresentable {
     @Environment(\.dismiss) private var dismiss
     let captured: (UIImage) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(self) }

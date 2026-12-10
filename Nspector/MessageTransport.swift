@@ -83,3 +83,31 @@ extension APIClient {
         return request
     }
 }
+
+extension APIClient {
+    func uploadInspectionPhoto(_ path: String, file: PendingAttachment) async throws -> WorkMutationResponse {
+        guard file.mime.hasPrefix("image/"), file.size <= 25 * 1024 * 1024 else { throw APIError(status: 0, message: "Välj en bild på högst 25 MB.") }
+        let boundary = "Nspector-\(UUID().uuidString)"
+        let temporary = try await Task.detached {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".multipart")
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            let output = try FileHandle(forWritingTo: url)
+            do {
+                let name = file.name.replacingOccurrences(of: "\"", with: "_").replacingOccurrences(of: "\r", with: "_").replacingOccurrences(of: "\n", with: "_")
+                try output.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"client_upload_id\"\r\n\r\n\(file.id.uuidString)\r\n--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\nContent-Type: \(file.mime)\r\n\r\n".utf8))
+                let input = try FileHandle(forReadingFrom: file.url)
+                defer { try? input.close() }
+                while let data = try input.read(upToCount: 65_536), !data.isEmpty { try output.write(contentsOf: data) }
+                try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8)); try output.close()
+                return url
+            } catch { try? output.close(); try? FileManager.default.removeItem(at: url); throw error }
+        }.value
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        var request = messageRequest(path, method: "POST")
+        request.timeoutInterval = 180
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await session.upload(for: request, fromFile: temporary)
+        try validate(data: data, response: response)
+        return try JSONDecoder().decode(WorkMutationResponse.self, from: data)
+    }
+}
