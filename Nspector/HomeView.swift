@@ -10,46 +10,101 @@ enum AppTab: String, CaseIterable {
     }
 }
 
+enum AppWorkspaceRoute: Hashable {
+    case inspection(id: Int, spaceID: Int, section: WorkspaceSection = .overview)
+    case project(id: Int, spaceID: Int, section: WorkspaceSection = .overview)
+}
+
+struct AppWorkspaceEntry: Hashable {
+    let id = UUID()
+    let route: AppWorkspaceRoute
+}
+
+@MainActor @Observable
+final class AppNavigationStore {
+    var path = NavigationPath()
+    @discardableResult
+    func open(_ route: AppWorkspaceRoute) -> AppWorkspaceEntry {
+        let entry = AppWorkspaceEntry(route: route)
+        path = NavigationPath([entry])
+        return entry
+    }
+    func reset() { path = NavigationPath() }
+}
+
 struct HomeView: View {
     @State private var tab: AppTab = .overview
     @State private var inspectionFilter = "all"
     @State private var projectFilter = "all"
     @State private var hideTabBar = false
+    @State private var navigation = AppNavigationStore()
+    @State private var hasUnsavedChanges = false
+    @State private var pendingTab: AppTab?
     @Environment(SessionStore.self) private var store
     var body: some View {
-        Group {
-            switch tab {
-            case .overview:
-                DashboardView { filter in inspectionFilter = filter; tab = .inspections }
-                    openProjects: { projectFilter = "new"; tab = .projects }
-            case .inspections: InspectionsView(initialFilter: inspectionFilter)
-            case .projects: ProjectsView(initialFilter: projectFilter)
-            case .messages: MessagesView()
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hideTabBar {
-                HStack(spacing: 0) {
-                    ForEach(AppTab.allCases, id: \.self) { item in
-                        Button {
-                            if item == .inspections { inspectionFilter = "all" }
-                            if item == .projects { projectFilter = "all" }
-                            tab = item
-                        } label: {
-                            VStack(spacing: 5) {
-                                Image(systemName: item.icon).font(.system(size: 22, weight: tab == item ? .semibold : .regular))
-                                Text(item.title).font(.system(size: 11, weight: tab == item ? .bold : .medium))
-                            }.foregroundStyle(tab == item ? NSP.navy : NSP.muted)
-                                .frame(maxWidth: .infinity).frame(minHeight: 58)
-                        }.buttonStyle(.plain).accessibilityIdentifier("tab.\(item.rawValue)")
-                            .accessibilityAddTraits(tab == item ? .isSelected : [])
+        @Bindable var navigation = navigation
+        VStack(spacing: 0) {
+            NavigationStack(path: $navigation.path) {
+                Group {
+                    switch tab {
+                    case .overview:
+                        DashboardView { filter in inspectionFilter = filter; changeTab(.inspections) }
+                            openProjects: { projectFilter = "new"; changeTab(.projects) }
+                    case .inspections: InspectionsView(initialFilter: inspectionFilter)
+                    case .projects: ProjectsView(initialFilter: projectFilter)
+                    case .messages: MessagesView()
                     }
-                }.padding(.horizontal, 8).padding(.top, 5)
-                    .background(.white).overlay(alignment: .top) { NSP.line.frame(height: 1) }
-            }
+                }
+                .navigationDestination(for: AppWorkspaceRoute.self) { workspaceDestination($0) }
+                .navigationDestination(for: AppWorkspaceEntry.self) { workspaceDestination($0.route) }
+                .navigationDestination(for: ConversationRoute.self) { ConversationView(route: $0) }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !hideTabBar { appTabBar }
         }
-        .onPreferenceChange(AppTabBarHiddenKey.self) { hideTabBar = $0 }
         .id(store.selectedSpace?.id)
+        .environment(navigation)
+        .onPreferenceChange(AppTabBarHiddenKey.self) { hideTabBar = $0 }
+        .onPreferenceChange(WorkspaceUnsavedChangesKey.self) { hasUnsavedChanges = $0 }
+        .onChange(of: store.selectedSpace?.id) { _, _ in
+            navigation.reset(); hideTabBar = false; hasUnsavedChanges = false
+            inspectionFilter = "all"; projectFilter = "all"
+        }
+        .confirmationDialog("Lämna utan att spara?", isPresented: Binding(get: { pendingTab != nil }, set: { if !$0 { pendingTab = nil } }), titleVisibility: .visible) {
+            Button("Lämna utan att spara", role: .destructive) { if let destination = pendingTab { pendingTab = nil; changeTab(destination) } }
+            Button("Fortsätt redigera", role: .cancel) { pendingTab = nil }
+        } message: { Text("Dina osparade ändringar på den här sidan går förlorade.") }
+    }
+    @ViewBuilder private func workspaceDestination(_ route: AppWorkspaceRoute) -> some View {
+        switch route {
+        case .inspection(let id, let spaceID, let section): InspectionDetailView(id: id, spaceID: spaceID, initialSection: section)
+        case .project(let id, let spaceID, let section): ProjectDetailView(id: id, spaceID: spaceID, initialSection: section)
+        }
+    }
+    private func changeTab(_ destination: AppTab) {
+        navigation.reset()
+        hideTabBar = false
+        tab = destination
+    }
+    private var appTabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases, id: \.self) { item in
+                Button {
+                    if item == .inspections { inspectionFilter = "all" }
+                    if item == .projects { projectFilter = "all" }
+                    if hasUnsavedChanges { pendingTab = item }
+                    else { changeTab(item) }
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: item.icon).font(.system(size: 22, weight: tab == item ? .semibold : .regular))
+                        Text(item.title).font(.system(size: 11, weight: tab == item ? .bold : .medium))
+                    }.foregroundStyle(tab == item ? NSP.navy : NSP.muted)
+                        .frame(maxWidth: .infinity).frame(minHeight: 58)
+                }.buttonStyle(.plain).accessibilityIdentifier("tab.\(item.rawValue)")
+                    .accessibilityAddTraits(tab == item ? .isSelected : [])
+            }
+        }.padding(.horizontal, 8).padding(.top, 5)
+            .background(Color.white.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { NSP.line.frame(height: 1) }
     }
 }
 

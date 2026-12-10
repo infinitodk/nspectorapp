@@ -60,6 +60,7 @@ struct ConversationView: View {
                 }
                 Color.clear.frame(height: 1).id("latest")
             }
+            .workspaceSection(.messages)
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .refreshable { await load() }
             .onChange(of: model.messages.last?.id) { _, _ in

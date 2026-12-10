@@ -6,30 +6,40 @@ struct ProjectDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let id: Int
     let spaceID: Int
+    var initialSection: WorkspaceSection = .overview
+    @Environment(AppNavigationStore.self) private var appNavigation
+    @State private var navigation = WorkspaceNavigator(context: WorkspaceContext(kind: .project, reference: "Projekt", address: "Hämtar projekt…", canMessage: true))
     @State private var project: ProjectOverview?
     @State private var inspections = PagedStore<Inspection>()
-    @State private var tab = "overview"
     @State private var refreshVersion = 0
     @State private var error: String?
     @State private var loading = false
     private var path: String { "\(spaceID)/projects/\(id)" }
     var body: some View {
+        Group {
+            if navigation.section == .messages, project != nil { ConversationView(route: ConversationRoute(kind: "project", id: id)) }
+            else { detailPage }
+        }
+        .environment(navigation).workspaceSection(navigation.section)
+        .task { navigation.section = initialSection; await load() }
+    }
+    private var tab: Binding<String> { Binding(get: { navigation.section.rawValue }, set: { if let section = WorkspaceSection(rawValue: $0) { navigation.select(section) } }) }
+    private var detailPage: some View {
         Page {
-            BackButton(title: "Projekt") { dismiss() }
             if let project {
-                DetailHeading(reference: project.reference, title: project.address ?? "Adress saknas", subtitle: [project.zip, project.city].compactMap { $0 }.joined(separator: " "))
+                SectionTitle(title: navigation.section.title, subtitle: [project.zip, project.city].compactMap { $0 }.joined(separator: " "))
                 StatusPill(label: project.statusLabel, kind: project.status)
-                FilterChips(options: [("overview", "Översikt"), ("inspections", "Besiktningar"), ("parties", "Kontakter & team"), ("documents", "Dokument")], selection: $tab)
-                switch tab {
-                case "inspections": inspectionList
-                case "parties":
+                FilterChips(options: [("overview", "Översikt"), ("inspections", "Besiktningar"), ("parties", "Kontakter & team"), ("documents", "Dokument")], selection: tab)
+                switch navigation.section {
+                case .inspections: inspectionList
+                case .parties:
                     TeamCard(members: project.team)
                     PartiesCard(parties: project.parties ?? [], canView: project.canViewParties)
-                case "documents": DocumentsList(path: path).id(refreshVersion)
+                case .documents: DocumentsList(path: path).id(refreshVersion)
                 default:
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        Button { tab = "inspections" } label: { DetailMetric(title: "BESIKTNINGAR", value: "\(project.inspectionsCount)") }.buttonStyle(.plain).accessibilityIdentifier("project.inspections")
-                        Button { tab = "documents" } label: { DetailMetric(title: "DOKUMENT", value: "\(project.documentsCount)") }.buttonStyle(.plain)
+                        Button { navigation.select(.inspections) } label: { DetailMetric(title: "BESIKTNINGAR", value: "\(project.inspectionsCount)") }.buttonStyle(.plain).accessibilityIdentifier("project.inspections")
+                        Button { navigation.select(.documents) } label: { DetailMetric(title: "DOKUMENT", value: "\(project.documentsCount)") }.buttonStyle(.plain)
                     }
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
@@ -39,16 +49,16 @@ struct ProjectDetailView: View {
                             if let city = project.city { LabeledContent("Ort", value: city) }
                         }.font(.subheadline).padding(16)
                     }
-                    NavigationLink { ConversationView(route: ConversationRoute(kind: "project", id: id)) } label: { Label("Meddelanden", systemImage: "bubble.left.and.bubble.right") }.buttonStyle(PrimaryButton())
+                    NavigationLink { ConversationView(route: ConversationRoute(kind: "project", id: id)).workspaceNavigation(navigation) } label: { Label("Meddelanden", systemImage: "bubble.left.and.bubble.right") }.buttonStyle(PrimaryButton())
                     AddressLink(address: project.address, city: project.city)
                     SectionTitle(title: "Besiktningar", subtitle: "\(project.inspectionsCount) i projektet")
                     inspectionRows(Array(inspections.items.prefix(3)))
-                    if project.inspectionsCount > 3 { Button("Visa alla besiktningar") { tab = "inspections" }.foregroundStyle(NSP.link) }
+                    if project.inspectionsCount > 3 { Button("Visa alla besiktningar") { navigation.select(.inspections) }.foregroundStyle(NSP.link) }
                 }
             }
             if loading && project == nil { ProgressView("Hämtar projekt…").frame(maxWidth: .infinity).padding(40) }
             if let error { LoadErrorView(message: error) { Task { await load() } } }
-        }.refreshable { await load(); refreshVersion += 1 }.task { await load() }
+        }.refreshable { await load(); refreshVersion += 1 }
     }
     @ViewBuilder private var inspectionList: some View {
         SectionTitle(title: "Besiktningar", subtitle: "\(inspections.total) i projektet")
@@ -65,7 +75,7 @@ struct ProjectDetailView: View {
             Card {
                 VStack(spacing: 0) {
                     ForEach(items) { inspection in
-                        NavigationLink { InspectionDetailView(id: inspection.id, spaceID: spaceID) } label: { InspectionRow(inspection: inspection) }.buttonStyle(.plain).accessibilityIdentifier("project.inspection.\(inspection.id)")
+                        NavigationLink(value: AppWorkspaceRoute.inspection(id: inspection.id, spaceID: spaceID)) { InspectionRow(inspection: inspection) }.buttonStyle(.plain).accessibilityIdentifier("project.inspection.\(inspection.id)")
                         if inspection.id != items.last?.id { Divider() }
                     }
                 }
@@ -76,7 +86,11 @@ struct ProjectDetailView: View {
         guard let api = store.client else { return }
         loading = true; error = nil
         defer { loading = false }
-        do { let response: ProjectDetails = try await api.request(path); project = response.data }
+        do {
+            let response: ProjectDetails = try await api.request(path); project = response.data
+            navigation.context = WorkspaceContext(kind: .project, reference: response.data.reference, address: response.data.address ?? "Adress saknas", canMessage: true)
+            navigation.onSelect = { [appNavigation, id, spaceID] section in appNavigation.open(.project(id: id, spaceID: spaceID, section: section)) }
+        }
         catch { if !Task.isCancelled { self.error = error.localizedDescription; store.handle(error) } }
         await loadInspections()
     }
@@ -159,7 +173,7 @@ struct AddressLink: View {
         return components.url
     }
     var body: some View {
-        if let url { Link(destination: url) { Label("Visa adress i Kartor", systemImage: "map").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(16) }.foregroundStyle(NSP.link).background(.white, in: RoundedRectangle(cornerRadius: 16)) }
+        if let url { Link(destination: url) { Label("Visa adress i Kartor", systemImage: "map").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(16) }.foregroundStyle(NSP.link).background(.white, in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("workspace.map") }
     }
 }
 struct DocumentsList: View {

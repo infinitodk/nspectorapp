@@ -34,7 +34,8 @@ private final class TestURLProtocol: URLProtocol {
             var work = Self.savedWork!
             let body = Self.bodyData(request).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             if path.hasSuffix("review") {
-                data = try! JSONSerialization.data(withJSONObject: ["hard": [], "warn": [], "locked": false, "publishing": false, "generation_error": NSNull(), "status": work["status"]!])
+                let blockers = ProcessInfo.processInfo.environment["NSPECTOR_TEST_REVIEW_BLOCKED"] == "1" ? ["Besiktningsdagen behöver bekräftas."] : []
+                data = try! JSONSerialization.data(withJSONObject: ["hard": blockers, "warn": [], "locked": false, "publishing": false, "generation_error": NSNull(), "status": work["status"]!])
             } else if path.hasSuffix("facts") {
                 data = Data(Self.fixtures["workFacts"]!.utf8)
             } else if method == "GET" {

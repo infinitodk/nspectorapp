@@ -9,37 +9,33 @@ struct InspectionsView: View {
     private var loadKey: String { "\(store.selectedSpace?.id ?? 0):\(search):\(filter)" }
 
     var body: some View {
-        NavigationStack {
-            Page {
-                ScreenHeader(title: "Besiktningar")
-                SearchBox(text: $search)
-                FilterChips(options: [("all", "Alla"), ("open", "Pågående"), ("done", "Slutförda")] + specialFilter, selection: $filter)
-                if let error = data.error { LoadErrorView(message: error) { Task { await load() } } }
-                if !data.items.isEmpty {
-                    Text("\(data.total) besiktningar").font(.system(size: 13)).foregroundStyle(NSP.muted)
-                    Card {
-                        LazyVStack(spacing: 0) {
-                            ForEach(data.items) { inspection in
-                                NavigationLink {
-                                    InspectionDetailView(id: inspection.id, spaceID: store.selectedSpace!.id)
-                                } label: { InspectionRow(inspection: inspection) }.buttonStyle(.plain)
-                                if inspection.id != data.items.last?.id { Divider().overlay(NSP.line) }
-                            }
+        Page {
+            ScreenHeader(title: "Besiktningar")
+            SearchBox(text: $search)
+            FilterChips(options: [("all", "Alla"), ("open", "Pågående"), ("done", "Slutförda")] + specialFilter, selection: $filter)
+            if let error = data.error { LoadErrorView(message: error) { Task { await load() } } }
+            if !data.items.isEmpty {
+                Text("\(data.total) besiktningar").font(.system(size: 13)).foregroundStyle(NSP.muted)
+                Card {
+                    LazyVStack(spacing: 0) {
+                        ForEach(data.items) { inspection in
+                            NavigationLink(value: AppWorkspaceRoute.inspection(id: inspection.id, spaceID: store.selectedSpace!.id)) { InspectionRow(inspection: inspection) }.buttonStyle(.plain)
+                            if inspection.id != data.items.last?.id { Divider().overlay(NSP.line) }
                         }
                     }
-                } else if !data.isLoading && data.error == nil {
-                    EmptyCard(title: "Inga besiktningar", message: store.selectedSpace == nil ? "Du saknar besiktningsbehörighet i en organisation." : "Inga besiktningar matchar den här vyn.")
                 }
-                if data.isLoading { ProgressView().frame(maxWidth: .infinity).padding() }
-                if data.page < data.lastPage && data.page > 0 {
-                    Button("Visa fler besiktningar") { Task { await load(reset: false) } }.buttonStyle(PrimaryButton()).disabled(data.isLoading)
-                }
+            } else if !data.isLoading && data.error == nil {
+                EmptyCard(title: "Inga besiktningar", message: store.selectedSpace == nil ? "Du saknar besiktningsbehörighet i en organisation." : "Inga besiktningar matchar den här vyn.")
             }
-            .refreshable { await load() }
-            .task(id: loadKey) {
-                if !search.isEmpty { do { try await Task.sleep(for: .milliseconds(300)) } catch { return } }
-                await load()
+            if data.isLoading { ProgressView().frame(maxWidth: .infinity).padding() }
+            if data.page < data.lastPage && data.page > 0 {
+                Button("Visa fler besiktningar") { Task { await load(reset: false) } }.buttonStyle(PrimaryButton()).disabled(data.isLoading)
             }
+        }
+        .refreshable { await load() }
+        .task(id: loadKey) {
+            if !search.isEmpty { do { try await Task.sleep(for: .milliseconds(300)) } catch { return } }
+            await load()
         }
     }
     private var specialFilter: [(String, String)] {

@@ -20,58 +20,54 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Page {
-                ScreenHeader(title: greeting, subtitle: todayLabel)
-                if store.selectedSpace == nil {
-                    EmptyCard(title: "Ingen organisation", message: "Ditt konto har ingen organisation med besiktningsbehörighet.")
-                } else {
-                    Text(store.selectedSpace?.name ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(NSP.muted)
-                    if let error { LoadErrorView(message: error) { Task { await load() } } }
-                    if let dashboard {
-                        HStack(alignment: .top, spacing: 10) {
-                            Button { openInspections("planned") } label: { StatTile(value: dashboard.plannedCount, title: "Föreslagna tider", caption: "Att följa upp", highlighted: true) }
-                            Button(action: openProjects) { StatTile(value: dashboard.newProjectsCount, title: "Nya uppdrag", caption: "Nya projekt") }
-                            Button { openInspections("pending") } label: { StatTile(value: dashboard.pendingCount, title: "Utlåtanden kvar", caption: "Att skicka klart") }
-                        }.buttonStyle(.plain)
-                        if dashboard.today.isEmpty {
-                            EmptyCard(title: "I dag", message: "Inga egna besiktningar i dag. En bra dag att skriva klart utlåtanden.")
-                        } else {
-                            Card {
-                                VStack(spacing: 0) {
-                                    sectionHeader("I dag")
-                                    ForEach(dashboard.today) { inspection in inspectionLink(inspection) }
-                                }
-                            }
-                        }
+        Page {
+            ScreenHeader(title: greeting, subtitle: todayLabel)
+            if store.selectedSpace == nil {
+                EmptyCard(title: "Ingen organisation", message: "Ditt konto har ingen organisation med besiktningsbehörighet.")
+            } else {
+                Text(store.selectedSpace?.name ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(NSP.muted)
+                if let error { LoadErrorView(message: error) { Task { await load() } } }
+                if let dashboard {
+                    HStack(alignment: .top, spacing: 10) {
+                        Button { openInspections("planned") } label: { StatTile(value: dashboard.plannedCount, title: "Föreslagna tider", caption: "Att följa upp", highlighted: true) }
+                        Button(action: openProjects) { StatTile(value: dashboard.newProjectsCount, title: "Nya uppdrag", caption: "Nya projekt") }
+                        Button { openInspections("pending") } label: { StatTile(value: dashboard.pendingCount, title: "Utlåtanden kvar", caption: "Att skicka klart") }
+                    }.buttonStyle(.plain)
+                    if dashboard.today.isEmpty {
+                        EmptyCard(title: "I dag", message: "Inga egna besiktningar i dag. En bra dag att skriva klart utlåtanden.")
+                    } else {
                         Card {
                             VStack(spacing: 0) {
-                                HStack {
-                                    Text("Skriv klart").font(.system(size: 15, weight: .bold))
-                                    Spacer()
-                                    Button("Visa alla \(dashboard.pendingCount)") { openInspections("pending") }
-                                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(NSP.link)
-                                }.padding(16)
-                                if dashboard.pending.isEmpty {
-                                    Divider().overlay(NSP.line)
-                                    Text("Inga utlåtanden väntar på att skickas.").font(.system(size: 14)).foregroundStyle(NSP.muted).padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                ForEach(dashboard.pending) { inspection in inspectionLink(inspection) }
+                                sectionHeader("I dag")
+                                ForEach(dashboard.today) { inspection in inspectionLink(inspection) }
                             }
                         }
-                    } else if isLoading { ProgressView("Hämtar översikt…").frame(maxWidth: .infinity).padding(40) }
-                }
-            }.refreshable { await load() }.task { await load() }
-        }
+                    }
+                    Card {
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text("Skriv klart").font(.system(size: 15, weight: .bold))
+                                Spacer()
+                                Button("Visa alla \(dashboard.pendingCount)") { openInspections("pending") }
+                                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(NSP.link)
+                            }.padding(16)
+                            if dashboard.pending.isEmpty {
+                                Divider().overlay(NSP.line)
+                                Text("Inga utlåtanden väntar på att skickas.").font(.system(size: 14)).foregroundStyle(NSP.muted).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            ForEach(dashboard.pending) { inspection in inspectionLink(inspection) }
+                        }
+                    }
+                } else if isLoading { ProgressView("Hämtar översikt…").frame(maxWidth: .infinity).padding(40) }
+            }
+        }.refreshable { await load() }.task { await load() }
     }
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title).font(.system(size: 15, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading).padding(16)
     }
     private func inspectionLink(_ inspection: Inspection) -> some View {
-        NavigationLink {
-            InspectionDetailView(id: inspection.id, spaceID: store.selectedSpace!.id)
-        } label: {
+        NavigationLink(value: AppWorkspaceRoute.inspection(id: inspection.id, spaceID: store.selectedSpace!.id)) {
             VStack(spacing: 0) {
                 Divider().overlay(NSP.line)
                 HStack(spacing: 12) {

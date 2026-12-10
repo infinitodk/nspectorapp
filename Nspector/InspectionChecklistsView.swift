@@ -82,7 +82,7 @@ struct InspectionChecklistsView: View {
             }
             if model.loading || model.saving { ProgressView().frame(maxWidth: .infinity) }
             if let error = model.error { LoadErrorView(message: error) { Task { await load() } } }
-        }.refreshable { await load() }.task { await load() }
+        }.workspaceSection(.checklists).refreshable { await load() }.task { await load() }
             .sheet(item: $editing) { selection in
                 ChecklistPointEditor(point: selection.point) { result, note in
                     guard let api = store.client else { return }

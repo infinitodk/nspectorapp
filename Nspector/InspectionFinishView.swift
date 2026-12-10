@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct InspectionFinishView: View {
+    @Environment(WorkspaceNavigator.self) private var navigation: WorkspaceNavigator?
     @Environment(SessionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -20,13 +21,13 @@ struct InspectionFinishView: View {
                 if review.publishing { Card { Label("Utlåtandet skapas…", systemImage: "hourglass").font(.headline).padding(20) }; Text("Besiktningen blir slutförd när PDF:en har skapats.").font(.subheadline).foregroundStyle(NSP.muted) }
                 else if review.status == "completed" {
                     Card { Label("Besiktningen är slutförd", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(NSP.green).padding(20) }
-                    NavigationLink { WorkReportDocumentsView(path: "\(spaceID)/inspections/\(inspection.id)") } label: { Label("Visa utlåtande och dokument", systemImage: "doc.text") }.buttonStyle(PrimaryButton()).accessibilityIdentifier("work.report-documents")
+                    NavigationLink { WorkReportDocumentsView(path: "\(spaceID)/inspections/\(inspection.id)").workspaceNavigation(navigation) } label: { Label("Visa utlåtande och dokument", systemImage: "doc.text") }.buttonStyle(PrimaryButton()).accessibilityIdentifier("work.report-documents")
                 }
                 if let generationError = review.generationError { EmptyCard(title: "Utlåtandet kunde inte färdigställas", message: generationError == "notify" ? "PDF:en skapades men ett utskick misslyckades." : "Rapportgenereringen misslyckades. Försök igen när felet är åtgärdat.") }
                 if !review.hard.isEmpty {
                     SectionTitle(title: "Åtgärda före färdigställande")
                     ForEach(Array(review.hard.enumerated()), id: \.offset) { _, issue in Card { Label(issue, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(NSP.amber).padding(16) } }
-                    NavigationLink { InspectionFactsView(path: path, inspection: inspection) } label: { Label("Öppna besiktningsuppgifter", systemImage: "slider.horizontal.3") }.buttonStyle(PrimaryButton())
+                    NavigationLink { InspectionFactsView(path: path, inspection: inspection).workspaceNavigation(navigation) } label: { Label("Öppna besiktningsuppgifter", systemImage: "slider.horizontal.3") }.buttonStyle(PrimaryButton()).accessibilityIdentifier("work.fix-facts")
                 } else if !review.publishing && !review.locked {
                     EmptyCard(title: "Kontrollerna är klara", message: "Utlåtandet skapas med besiktningens aktuella uppgifter, fel, noteringar och bilder.")
                 }
@@ -47,7 +48,7 @@ struct InspectionFinishView: View {
                 if review.locked { EmptyCard(title: "Utlåtandet är låst", message: "Det publicerade eller schemalagda utlåtandet måste öppnas som en ny version innan innehållet kan ändras.") }
             } else if error == nil { ProgressView("Kontrollerar underlaget…").frame(maxWidth: .infinity).padding() }
             if let error { LoadErrorView(message: error) { Task { await load() } } }
-        }.refreshable { await load() }
+        }.workspaceSection(.review).refreshable { await load() }
             .task {
                 await load()
                 while !Task.isCancelled {
@@ -78,6 +79,7 @@ private struct EditingBuildingField: Identifiable {
     var id: String { (building ?? "main") + field.name }
 }
 struct InspectionFactsView: View {
+    @Environment(WorkspaceNavigator.self) private var navigation: WorkspaceNavigator?
     @Environment(SessionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let path: String
@@ -92,6 +94,8 @@ struct InspectionFactsView: View {
     @State private var field: EditingBuildingField?
     @State private var saving = false
     @State private var error: String?
+    @State private var savedDraft: String?
+    private var draftSignature: String { [String(date.timeIntervalSinceReferenceDate), temperature, condition, ground, roof].joined(separator: "|") }
     private var canEdit: Bool { work?.canEdit == true && !saving }
     var body: some View {
         Page {
@@ -120,7 +124,7 @@ struct InspectionFactsView: View {
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
                             Label("Väderlek", systemImage: "cloud.sun").font(.headline)
-                            TextField("Temperatur °C", text: $temperature).keyboardType(.numbersAndPunctuation).textFieldStyle(.roundedBorder)
+                            TextField("Temperatur °C", text: $temperature).keyboardType(.numbersAndPunctuation).textFieldStyle(.roundedBorder).accessibilityIdentifier("facts.temperature")
                             Picker("Väder", selection: $condition) { ForEach(facts.conditions) { Text($0.name).tag($0.id) } }
                             Picker("Mark", selection: $ground) { ForEach(facts.ground) { Text($0.name).tag($0.id) } }
                             Picker("Tak", selection: $roof) { ForEach(facts.roof) { Text($0.name).tag($0.id) } }
@@ -141,7 +145,9 @@ struct InspectionFactsView: View {
             } else if error == nil { ProgressView().frame(maxWidth: .infinity) }
             if saving { ProgressView("Sparar…").frame(maxWidth: .infinity) }
             if let error { LoadErrorView(message: error) { Task { await load() } } }
-        }.task { await load() }.refreshable { await load() }
+        }.workspaceSection(.facts).task { await load() }.refreshable { if navigation?.hasUnsavedChanges != true { await load() } }
+            .onChange(of: draftSignature) { _, value in if let savedDraft { navigation?.hasUnsavedChanges = value != savedDraft } }
+            .onDisappear { navigation?.hasUnsavedChanges = false }
             .sheet(item: $field) { selection in WorkBuildingFieldEditor(path: path, field: selection.field, building: selection.building) { await load() } }
     }
     private func fieldRow(_ field: WorkBuildingField, building: String?) -> some View {
@@ -164,6 +170,7 @@ struct InspectionFactsView: View {
             date = state.date.flatMap { parser.date(from: $0) } ?? Date()
             temperature = next.weather?.temperature.map(String.init) ?? ""
             condition = next.weather?.condition ?? "clear"; ground = next.weather?.ground ?? "dry"; roof = next.weather?.roof ?? "dry"
+            savedDraft = draftSignature; navigation?.hasUnsavedChanges = false
         } catch { if !Task.isCancelled { self.error = error.localizedDescription; store.handle(error) } }
     }
     private func saveDate() async {
@@ -252,5 +259,5 @@ struct WorkBuildingFieldEditor: View {
 private struct WorkReportDocumentsView: View {
     @Environment(\.dismiss) private var dismiss
     let path: String
-    var body: some View { Page { BackButton(title: "Granskning") { dismiss() }; DocumentsList(path: path) } }
+    var body: some View { Page { BackButton(title: "Granskning") { dismiss() }; DocumentsList(path: path) }.workspaceSection(.documents) }
 }

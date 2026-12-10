@@ -26,7 +26,27 @@ struct Card<Content: View>: View {
     }
 }
 
+private struct WorkspaceSectionKey: EnvironmentKey {
+    static let defaultValue: WorkspaceSection? = nil
+}
+extension EnvironmentValues {
+    var workspaceSection: WorkspaceSection? {
+        get { self[WorkspaceSectionKey.self] }
+        set { self[WorkspaceSectionKey.self] = newValue }
+    }
+}
+extension View {
+    @ViewBuilder func workspaceNavigation(_ navigation: WorkspaceNavigator?) -> some View {
+        if let navigation { environment(navigation) }
+        else { self }
+    }
+    func workspaceSection(_ section: WorkspaceSection) -> some View { environment(\.workspaceSection, section) }
+}
+
 struct Page<Content: View>: View {
+    @Environment(WorkspaceNavigator.self) private var navigation: WorkspaceNavigator?
+    @Environment(\.workspaceSection) private var section
+    @Environment(\.dismiss) private var dismiss
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
@@ -34,8 +54,23 @@ struct Page<Content: View>: View {
                 .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 24)
                 .frame(maxWidth: 760).frame(maxWidth: .infinity)
         }.background(NSP.background).scrollDismissesKeyboard(.interactively)
+            .accessibilityIdentifier("page.content")
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let navigation {
+                    WorkspaceHeader(navigator: navigation, section: section) {
+                        if section == navigation.section && navigation.section != .overview { navigation.select(.overview) }
+                        else { dismiss() }
+                    }
+                }
+            }
             .toolbar(.hidden, for: .navigationBar)
+            .preference(key: WorkspaceUnsavedChangesKey.self, value: navigation?.hasUnsavedChanges == true)
     }
+}
+
+struct WorkspaceUnsavedChangesKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 struct ScreenHeader: View {
