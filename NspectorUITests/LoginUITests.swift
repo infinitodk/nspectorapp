@@ -211,6 +211,10 @@ final class LoginUITests: XCTestCase {
         app.alerts.buttons["Färdigställ"].tap()
         XCTAssertTrue(app.staticTexts["Besiktningen är slutförd"].waitForExistence(timeout: 10))
         capture("22-inspection-complete", app: app)
+        app.buttons["work.report-documents"].tap()
+        XCTAssertTrue(app.buttons["document.7"].waitForExistence(timeout: 10))
+        app.buttons["navigation.back"].tap()
+        XCTAssertTrue(app.staticTexts["Besiktningen är slutförd"].waitForExistence(timeout: 10))
     }
 
     func testOverlatelseRecordsRiskAnalysisNatively() {

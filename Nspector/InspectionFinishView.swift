@@ -20,7 +20,7 @@ struct InspectionFinishView: View {
                 if review.publishing { Card { Label("Utlåtandet skapas…", systemImage: "hourglass").font(.headline).padding(20) }; Text("Besiktningen blir slutförd när PDF:en har skapats.").font(.subheadline).foregroundStyle(NSP.muted) }
                 else if review.status == "completed" {
                     Card { Label("Besiktningen är slutförd", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(NSP.green).padding(20) }
-                    NavigationLink { Page { BackButton(title: "Granskning") { dismiss() }; DocumentsList(path: "\(spaceID)/inspections/\(inspection.id)") } } label: { Label("Visa utlåtande och dokument", systemImage: "doc.text") }.buttonStyle(PrimaryButton())
+                    NavigationLink { WorkReportDocumentsView(path: "\(spaceID)/inspections/\(inspection.id)") } label: { Label("Visa utlåtande och dokument", systemImage: "doc.text") }.buttonStyle(PrimaryButton()).accessibilityIdentifier("work.report-documents")
                 }
                 if let generationError = review.generationError { EmptyCard(title: "Utlåtandet kunde inte färdigställas", message: generationError == "notify" ? "PDF:en skapades men ett utskick misslyckades." : "Rapportgenereringen misslyckades. Försök igen när felet är åtgärdat.") }
                 if !review.hard.isEmpty {
@@ -247,4 +247,10 @@ struct WorkBuildingFieldEditor: View {
         case text(String), many([String])
         func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); switch self { case .text(let value): try c.encode(value); case .many(let value): try c.encode(value) } }
     }
+}
+
+private struct WorkReportDocumentsView: View {
+    @Environment(\.dismiss) private var dismiss
+    let path: String
+    var body: some View { Page { BackButton(title: "Granskning") { dismiss() }; DocumentsList(path: path) } }
 }
