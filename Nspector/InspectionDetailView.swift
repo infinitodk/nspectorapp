@@ -72,6 +72,7 @@ struct InspectionDetailView: View {
                 LabeledContent("Uppdragsgivare", value: inspection.customer ?? "Ej angiven")
             }.font(.subheadline).padding(16)
         }
+        FieldInspectionDownload(path: path)
         NavigationLink { FindingsView(inspection: inspection, spaceID: spaceID).workspaceNavigation(navigation) } label: {
             HStack { Label("Fel och noteringar", systemImage: "list.bullet.clipboard"); Spacer(); Text("\(inspection.errorsCount)"); Image(systemName: "arrow.right") }.padding(.horizontal, 18)
         }.buttonStyle(PrimaryButton()).accessibilityIdentifier("inspection.findings")

@@ -68,6 +68,7 @@ final class RoomScanModel {
     var recording: RoomVideoCapture?
     private(set) var captureId = UUID().uuidString
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    var onCompleted: ((RoomScanData?, [LocalRoomScanMedia], String) throws -> Void)?
     private var videoTask: Task<URL, Error>?
     private var directory: URL?
     private var generation = UUID()
@@ -117,6 +118,7 @@ final class RoomScanModel {
             guard generation == token else { return }
             media = clip.map { [$0] } ?? []; hasNewCapture = !media.isEmpty
             scanning = false; processing = false; recording = nil; videoTask = nil
+            if !media.isEmpty { do { try onCompleted?(nil, media, captureId) } catch { self.error = "Filmen kunde inte sparas på enheten: " + error.localizedDescription; return } }
             self.error = (error?.localizedDescription ?? "Rummet kunde inte bearbetas.") + (clip == nil ? (warning.map { " " + $0 } ?? "") : " Filmen finns kvar och kan sparas utan en ny plan.")
             return
         }
@@ -143,6 +145,11 @@ final class RoomScanModel {
         media = files; hasNewCapture = true; scanning = false; processing = false
         self.error = warnings.isEmpty ? nil : warnings.joined(separator: "\n")
         recording = nil; self.videoTask = nil
+        do { try onCompleted?(result, media, captureId) }
+        catch { self.error = "Skanningen kunde inte sparas på enheten: " + error.localizedDescription }
+    }
+    func restore(_ saved: FieldCaptureDraft, files: [LocalRoomScanMedia]) {
+        result = saved.scan; media = files; captureId = saved.captureId; hasNewCapture = true
     }
     private func recordedFile() async -> (LocalRoomScanMedia?, String?) {
         guard let videoTask else { return (nil, nil) }
@@ -199,6 +206,8 @@ struct RoomScanView: View {
     @State private var confirmDiscard = false
     @State private var confirmRescan = false
     @State private var saveMessage = "Sparar…"
+    private var queued: Bool { store.fieldwork.capture(path: path, roomID: room.id) == nil && store.fieldwork.jobs(path).contains { $0.kind == .scan && store.fieldwork.resolvedRoom(path, id: $0.roomID ?? 0) == room.id } }
+    private var canChange: Bool { canEdit && !queued }
     var body: some View {
         NavigationStack {
             Group {
@@ -232,8 +241,10 @@ struct RoomScanView: View {
                                 }
                                 Text("Måtten är ungefärliga. Kontrollmät där exakt mått behövs.").font(.caption).foregroundStyle(NSP.muted)
                             }
-                            if canEdit && model.hasNewCapture { Button(saving ? saveMessage : "Spara skanning på rummet") { Task { await save(scan) } }.buttonStyle(PrimaryButton()).disabled(saving).accessibilityIdentifier("roomscan.save") }
-                            if canEdit && RoomScanningCapability.supported {
+                            if queued { Label("Sparat på enheten · väntar på uppladdning", systemImage: "arrow.up.circle").font(.caption).foregroundStyle(NSP.link) }
+                            if model.hasNewCapture && store.fieldwork.capture(path: path, roomID: room.id) != nil { Label("Utkastet är sparat på enheten", systemImage: "internaldrive").font(.caption).foregroundStyle(NSP.green) }
+                            if canChange && model.hasNewCapture { Button(saving ? saveMessage : "Spara skanning på rummet") { Task { await save(scan) } }.buttonStyle(PrimaryButton()).disabled(saving).accessibilityIdentifier("roomscan.save") }
+                            if canChange && RoomScanningCapability.supported {
                                 EmptyCard(title: "Skanna väggar och öppningar", message: "Rör telefonen långsamt runt rummet och följ anvisningarna. Skanningen sparar en plan med väggar, dörrar, fönster och mått på det här rummet.")
                                 Card {
                                     VStack(alignment: .leading, spacing: 12) {
@@ -252,16 +263,27 @@ struct RoomScanView: View {
                 }
             }
             .navigationTitle("Skanna rum").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Stäng") { if model.scanning || model.hasNewCapture { confirmDiscard = true } else { model.cancel(); dismiss() } }.disabled(saving || model.processing) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Stäng") {
+                if model.scanning || (!queued && model.hasNewCapture && store.fieldwork.capture(path: path, roomID: room.id) == nil) { confirmDiscard = true }
+                else { model.cancel(); dismiss() }
+            }.disabled(saving || model.processing) } }
+        }
+        .task {
+            let fieldwork = store.fieldwork; let lease = fieldwork.lease
+            model.onCompleted = { scan, media, captureId in try fieldwork.stashCapture(path: path, room: room, scan: scan, media: media, captureId: captureId, lease: lease) }
+            if let capture = fieldwork.captureForViewing(path: path, roomID: room.id) {
+                do { let files = try capture.files.map { file in LocalRoomScanMedia(kind: capture.fileKinds[file.id.uuidString] ?? "video", file: try fieldwork.attachment(file)) }; model.restore(capture, files: files) }
+                catch { saveError = error.localizedDescription }
+            }
         }
         .onDisappear { model.cancel() }
         .onChange(of: scenePhase) { _, phase in if phase == .background && model.scanning { model.finish() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue, model.scanning { model.finish() }
         }
-        .interactiveDismissDisabled(model.scanning || model.processing || model.hasNewCapture || saving)
+        .interactiveDismissDisabled(model.scanning || model.processing || (model.hasNewCapture && !queued) || saving)
         .confirmationDialog("Lämna utan att spara skanningen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Kasta skanningen", role: .destructive) { model.cancel(); dismiss() }
+            Button("Kasta skanningen", role: .destructive) { do { try store.fieldwork.discardCapture(path: path, roomID: room.id); model.cancel(); dismiss() } catch { saveError = error.localizedDescription } }
             Button("Fortsätt", role: .cancel) {}
         }
         .confirmationDialog("Ersätt den osparade skanningen?", isPresented: $confirmRescan, titleVisibility: .visible) {
@@ -270,20 +292,12 @@ struct RoomScanView: View {
         }
     }
     private func save(_ scan: RoomScanData?) async {
-        guard let api = store.client else { return }; saving = true; saveError = nil; defer { saving = false }
+        saving = true; saveError = nil; defer { saving = false }
         do {
-            let captureId = scan?.captureId ?? model.captureId
-            for item in model.media {
-                saveMessage = item.kind == "model" ? "Laddar upp 3D-modellen…" : "Laddar upp rumsfilmen…"
-                let _: RoomScanMedia = try await api.uploadRoomScanMedia(path + "/rooms/\(room.id)/scan/files", item: item, captureId: captureId)
-            }
-            if let scan {
-                saveMessage = "Sparar planen…"
-                let _: WorkMutationResponse = try await api.json(path + "/rooms/\(room.id)/scan", method: "PUT", body: scan)
-            }
+            if store.fieldwork.capture(path: path, roomID: room.id) == nil { try store.fieldwork.stashCapture(path: path, room: room, scan: scan, media: model.media, captureId: model.captureId, lease: store.fieldwork.lease) }
+            try store.fieldwork.submitCapture(path: path, roomID: room.id)
             await saved(); dismiss()
-        }
-        catch { saveError = error.localizedDescription; store.handle(error) }
+        } catch { saveError = error.localizedDescription }
     }
 }
 struct RoomScanPlan: View {

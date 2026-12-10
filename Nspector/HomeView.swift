@@ -41,9 +41,11 @@ struct HomeView: View {
     @State private var hasUnsavedChanges = false
     @State private var pendingTab: AppTab?
     @Environment(SessionStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         @Bindable var navigation = navigation
         VStack(spacing: 0) {
+            FieldConnectionBanner()
             NavigationStack(path: $navigation.path) {
                 Group {
                     switch tab {
@@ -63,6 +65,14 @@ struct HomeView: View {
         }
         .id(store.selectedSpace?.id)
         .environment(navigation)
+        .task(id: store.selectedSpace?.id) {
+            store.fieldwork.activeSpaceID = store.selectedSpace?.id; store.fieldwork.isActive = scenePhase == .active
+            while !Task.isCancelled {
+                await store.fieldwork.sync()
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in store.fieldwork.isActive = phase == .active; if phase == .active { store.fieldwork.scheduleSync() } }
         .onPreferenceChange(AppTabBarHiddenKey.self) { hideTabBar = $0 }
         .onPreferenceChange(WorkspaceUnsavedChangesKey.self) { hasUnsavedChanges = $0 }
         .onChange(of: store.selectedSpace?.id) { _, _ in

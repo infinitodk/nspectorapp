@@ -4,7 +4,7 @@ struct WorkChoice: Codable, Identifiable { let id: String; let name: String; var
 struct InspectionWorkState: Decodable {
     let isOverlatelse: Bool
     let canEdit: Bool
-    let started: Bool
+    var started: Bool
     let status: String
     let publishing: Bool
     let generationError: String?
@@ -14,7 +14,7 @@ struct InspectionWorkState: Decodable {
     let roomTypes: [WorkChoice]
     let classifications: [WorkChoice]
     let defaultClassification: String?
-    let rooms: [WorkRoom]
+    var rooms: [WorkRoom]
     let findings: [WorkFinding]
     let notes: [WorkNote]
 }
@@ -36,6 +36,8 @@ struct WorkRoom: Decodable, Identifiable {
     }
 }
 struct WorkFinding: Decodable, Identifiable {
+    var revision: String? = nil
+    var defectCatalogId: Int? = nil
     let id: Int
     let errorGroupId: Int?
     let type: String?
@@ -54,6 +56,9 @@ struct WorkInvestigation: Codable {
     var paidBy: String? = nil
 }
 struct WorkNote: Decodable, Identifiable {
+    var revision: String? = nil
+    var noteCatalogEntryId: Int? = nil
+    var title: String? = nil
     let id: Int
     let errorGroupId: Int
     let text: String

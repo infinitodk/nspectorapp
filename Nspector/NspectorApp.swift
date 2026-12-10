@@ -7,7 +7,8 @@ struct NspectorApp: App {
     init() {
         #if DEBUG
         if ProcessInfo.processInfo.environment["NSPECTOR_UI_TESTING"] == "1" {
-            _store = State(initialValue: SessionStore(networkSession: TestNetwork.session, persistsSession: false))
+            let fieldwork = ProcessInfo.processInfo.environment["NSPECTOR_TEST_FIELD_ROOT"].map { name in FieldworkStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("ui-fieldwork-" + name), monitoring: false) }
+            _store = State(initialValue: SessionStore(networkSession: TestNetwork.session, persistsSession: false, fieldwork: fieldwork))
             return
         }
         #endif

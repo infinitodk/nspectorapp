@@ -237,4 +237,63 @@ final class LoginUITests: XCTestCase {
         capture("23-overlatelse-risk-analysis", app: app)
     }
 
+    func testLibraryDraftSurvivesRelaunchAndOfflineSaveBlocksReportCompletion() {
+        let app = app()
+        app.launchEnvironment["NSPECTOR_TEST_FIELD_ROOT"] = UUID().uuidString
+        app.launchEnvironment["NSPECTOR_TEST_MUTATIONS_OFFLINE"] = "1"
+        app.terminate(); app.launch()
+        openFieldwork(app)
+        app.buttons["work.add-finding"].tap()
+        let text = app.textViews["entry.text"]; XCTAssertTrue(text.waitForExistence(timeout: 10))
+        text.tap(); text.typeText("Mitt första utkast")
+        app.buttons["Stäng"].tap()
+        let draft = app.buttons["field.draft.findings"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 10)); draft.tap()
+        XCTAssertEqual(app.textViews["entry.text"].value as? String, "Mitt första utkast")
+        app.buttons["entry.library"].tap()
+        let entry = app.buttons["library.entry.defect-10"]; XCTAssertTrue(entry.waitForExistence(timeout: 10)); entry.tap()
+        XCTAssertTrue(app.buttons["Ersätt beskrivningen"].waitForExistence(timeout: 10)); app.buttons["Ersätt beskrivningen"].tap()
+        XCTAssertEqual(app.textViews["entry.text"].value as? String, "Fall mot golvbrunn saknas.")
+        app.buttons["Stäng"].tap()
+        app.terminate(); app.launch(); openFieldwork(app)
+        XCTAssertTrue(draft.waitForExistence(timeout: 10)); draft.tap()
+        XCTAssertEqual(app.textViews["entry.text"].value as? String, "Fall mot golvbrunn saknas.")
+        app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "field.pending.entry").firstMatch.waitForExistence(timeout: 10))
+        capture("32-offline-finding-queued", app: app)
+        let review = app.buttons["work.review"]
+        for _ in 0..<5 { if review.isHittable { break }; app.swipeUp() }
+        review.tap()
+        XCTAssertTrue(app.staticTexts["Lokalt arbete återstår"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["work.finish"].isEnabled)
+        capture("33-offline-report-protection", app: app)
+    }
+
+    func testOverlatelseLibraryCopiesRiskAndInvestigationIntoANativeNote() {
+        let app = app(isOverlatelse: true)
+        openFieldwork(app)
+        app.buttons["work.rooms"].tap(); app.buttons["Skyddsrumsdel"].tap()
+        app.buttons["work.add-note"].tap()
+        XCTAssertTrue(app.buttons["entry.library"].waitForExistence(timeout: 10)); app.buttons["entry.library"].tap()
+        let entry = app.buttons["library.entry.note-12"]; XCTAssertTrue(entry.waitForExistence(timeout: 10)); entry.tap()
+        XCTAssertEqual(app.textViews["entry.text"].value as? String, "Fuktspår vid golvanslutning.")
+        app.buttons["entry.save"].tap()
+        XCTAssertTrue(app.staticTexts["Fuktspår vid golvanslutning."].waitForExistence(timeout: 10))
+        let risk = app.staticTexts["Risk för dold fuktskada."]
+        for _ in 0..<4 { if risk.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(risk.exists)
+        XCTAssertTrue(app.staticTexts["Fortsatt teknisk utredning"].exists)
+        capture("34-native-note-catalogue", app: app)
+    }
+
+    private func openFieldwork(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10)); app.buttons["login.email"].tap()
+        let email = app.textFields["login.email.field"]; XCTAssertTrue(email.waitForExistence(timeout: 10)); email.tap(); email.typeText("ios@example.com")
+        let password = app.secureTextFields["login.password.field"]; password.tap(); password.typeText("test-password\n")
+        XCTAssertTrue(app.buttons["tab.inspections"].waitForExistence(timeout: 10)); app.buttons["tab.inspections"].tap()
+        let inspection = app.staticTexts["Lovisagatan 2"].firstMatch; XCTAssertTrue(inspection.waitForExistence(timeout: 10)); inspection.tap()
+        XCTAssertTrue(app.buttons["inspection.findings"].waitForExistence(timeout: 10)); app.buttons["inspection.findings"].tap()
+        XCTAssertTrue(app.buttons["work.add-finding"].waitForExistence(timeout: 10))
+    }
+
 }

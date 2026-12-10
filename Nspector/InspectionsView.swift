@@ -11,6 +11,18 @@ struct InspectionsView: View {
     var body: some View {
         Page {
             ScreenHeader(title: "Besiktningar")
+            if let space = store.selectedSpace {
+                let saved = store.fieldwork.savedInspections(spaceID: space.id)
+                if !saved.isEmpty {
+                    DisclosureGroup("På enheten · \(saved.count) besiktningar") {
+                        ForEach(saved) { inspection in
+                            NavigationLink(value: AppWorkspaceRoute.inspection(id: inspection.id, spaceID: space.id)) {
+                                Label(inspection.address ?? inspection.reference, systemImage: "internaldrive")
+                            }.font(.subheadline).padding(.vertical, 7)
+                        }
+                    }.font(.subheadline.weight(.semibold)).foregroundStyle(NSP.navy).accessibilityIdentifier("field.saved-inspections")
+                }
+            }
             SearchBox(text: $search)
             FilterChips(options: [("all", "Alla"), ("open", "Pågående"), ("done", "Slutförda")] + specialFilter, selection: $filter)
             if let error = data.error { LoadErrorView(message: error) { Task { await load() } } }

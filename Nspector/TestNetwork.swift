@@ -23,12 +23,18 @@ private final class TestURLProtocol: URLProtocol {
         defer { Self.lock.unlock() }
         let path = request.url!.path
         let method = request.httpMethod ?? "GET"
+        if path.contains("/work"), method != "GET", ProcessInfo.processInfo.environment["NSPECTOR_TEST_MUTATIONS_OFFLINE"] == "1" {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return
+        }
         var responseCode = 200
         var contentType = "application/json"
         var data: Data
         if path.contains("/work") && !path.contains("/files/") {
             if Self.savedWork == nil {
                 Self.savedWork = try! JSONSerialization.jsonObject(with: Data(Self.fixtures["work"]!.utf8)) as? [String: Any]
+                var findings = Self.savedWork!["findings"] as! [[String: Any]]
+                for index in findings.indices { findings[index]["revision"] = String(repeating: "a", count: 64) }
+                Self.savedWork!["findings"] = findings
                 Self.savedWork!["is_overlatelse"] = ProcessInfo.processInfo.environment["NSPECTOR_TEST_OB"] == "1"
                 if ProcessInfo.processInfo.environment["NSPECTOR_TEST_ROOMSCAN"] == "1" {
                     var rooms = Self.savedWork!["rooms"] as! [[String: Any]]
@@ -39,7 +45,13 @@ private final class TestURLProtocol: URLProtocol {
             }
             var work = Self.savedWork!
             let body = Self.bodyData(request).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-            if path.hasSuffix("review") {
+            if path.hasSuffix("library") {
+                let isNote = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "kind" })?.value == "notes"
+                let entry: [String: Any] = isNote
+                    ? ["id": "note-12", "note_catalog_entry_id": 12, "title": "Fuktspår vid golv", "text": "Fuktspår vid golvanslutning.", "category": "Golv", "ra_enabled": true, "ra_text": "Risk för dold fuktskada.", "ftu_enabled": true, "ftu_text": "Fuktkontroll rekommenderas.", "status": "noted"]
+                    : ["id": "defect-10", "defect_catalog_id": 10, "title": "10 · Golvbrunn", "text": "Fall mot golvbrunn saknas.", "category": "Badrum", "reference": "BBV"]
+                data = try! JSONSerialization.data(withJSONObject: ["data": [entry], "favorites": [10], "recents": [10], "phrases": [], "meta": ["current_page": 1, "last_page": 1, "total": 1]])
+            } else if path.hasSuffix("review") {
                 let blockers = ProcessInfo.processInfo.environment["NSPECTOR_TEST_REVIEW_BLOCKED"] == "1" ? ["Besiktningsdagen behöver bekräftas."] : []
                 data = try! JSONSerialization.data(withJSONObject: ["hard": blockers, "warn": [], "locked": false, "publishing": false, "generation_error": NSNull(), "status": work["status"]!])
             } else if path.hasSuffix("facts") {
@@ -70,7 +82,7 @@ private final class TestURLProtocol: URLProtocol {
                 } else {
                     let id = method == "POST" ? (records.last?["id"] as? Int ?? 10) + 1 : Int(request.url!.lastPathComponent)!
                     var record = body
-                    record["id"] = id; record["files"] = []
+                    record["id"] = id; record["files"] = []; record["revision"] = String(repeating: "a", count: 64)
                     if kind == "findings" { record["position"] = id; record["error_group_id"] = body["error_group_id"] ?? NSNull() }
                     records.removeAll { $0["id"] as? Int == id }; records.append(record)
                     data = try! JSONSerialization.data(withJSONObject: ["data": record])

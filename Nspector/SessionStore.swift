@@ -43,12 +43,14 @@ final class SessionStore {
     var client: APIClient?
     var isRestoring = true
     var restorationError: String?
+    let fieldwork: FieldworkStore
     var messageDrafts: [String: MessageDraft] = [:]
     private let keychain = KeychainStore()
     private let networkSession: URLSession
     private let persistsSession: Bool
 
-    init(networkSession: URLSession = .shared, persistsSession: Bool = true) {
+    init(networkSession: URLSession = .shared, persistsSession: Bool = true, fieldwork: FieldworkStore? = nil) {
+        self.fieldwork = fieldwork ?? FieldworkStore(root: persistsSession ? nil : FileManager.default.temporaryDirectory.appendingPathComponent("test-fieldwork-" + UUID().uuidString), monitoring: persistsSession)
         self.networkSession = networkSession
         self.persistsSession = persistsSession
     }
@@ -63,6 +65,12 @@ final class SessionStore {
             apply(response, api: api)
         } catch {
             if (error as? APIError)?.status == 401 { keychain.clear() }
+            if FieldNetworkError.isOffline(error), let snapshot = try? loadFieldSession(saved) {
+                apply(SessionResponse(token: nil, user: snapshot.user, spaces: snapshot.spaces), api: api)
+                selectedSpace = snapshot.selectedSpace.flatMap { value in spaces.first { $0.id == value.id } } ?? spaces.first
+                fieldwork.activeSpaceID = selectedSpace?.id; fieldwork.usedOfflineCopy()
+                return
+            }
             restorationError = error.localizedDescription
         }
     }
@@ -84,10 +92,28 @@ final class SessionStore {
     }
 
     private func apply(_ response: SessionResponse, api: APIClient) {
+        var api = api; api.fieldwork = fieldwork
         client = api
         account = response.user
         spaces = response.spaces
         selectedSpace = response.spaces.first
+        do { try fieldwork.activate(userID: response.user.id, api: api, spaceID: selectedSpace?.id) }
+        catch { restorationError = error.localizedDescription }
+        api.fieldworkScope = fieldwork.lease; client = api
+        fieldwork.onAuthenticationError = { [weak self] in self?.handle($0) }
+        if let token = api.token {
+            let snapshot = FieldSessionSnapshot(user: response.user, spaces: response.spaces, selectedSpace: selectedSpace, fingerprint: FieldDraft.hash(Data((api.server.absoluteString + token).utf8)))
+            do {
+                try FileManager.default.createDirectory(at: fieldwork.root, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+                try JSONEncoder().encode(snapshot).write(to: fieldwork.root.appendingPathComponent("last-session.json"), options: [.atomic, .completeFileProtection])
+            } catch { restorationError = "Offline-inloggningen kunde inte sparas: " + error.localizedDescription }
+        }
+        fieldwork.scheduleSync()
+    }
+    private func loadFieldSession(_ session: SavedSession) throws -> FieldSessionSnapshot {
+        let snapshot = try JSONDecoder().decode(FieldSessionSnapshot.self, from: Data(contentsOf: fieldwork.root.appendingPathComponent("last-session.json")))
+        guard snapshot.fingerprint == FieldDraft.hash(Data((session.server.absoluteString + session.token).utf8)) else { throw APIError(status: 401, message: "Den sparade inloggningen stämmer inte.") }
+        return snapshot
     }
 
     func handle(_ error: Error) {
@@ -106,6 +132,7 @@ final class SessionStore {
 
     private func clear() {
         if persistsSession { keychain.clear() }
+        fieldwork.deactivate()
         for draft in messageDrafts.values {
             for file in draft.files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
         }

@@ -105,11 +105,12 @@ struct ConversationChoice: Decodable, Identifiable {
 }
 
 struct PendingAttachment: Identifiable {
-    let id = UUID()
+    let id: UUID
     let url: URL
     let name: String
     let mime: String
     let size: Int
+    init(id: UUID = UUID(), url: URL, name: String, mime: String, size: Int) { self.id = id; self.url = url; self.name = name; self.mime = mime; self.size = size }
 }
 
 struct MessageDraft {

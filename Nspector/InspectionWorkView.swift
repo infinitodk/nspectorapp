@@ -17,6 +17,7 @@ private struct WorkEditorSelection: Identifiable {
     let kind: String
     var finding: WorkFinding? = nil
     var note: WorkNote? = nil
+    var draft: FieldDraft? = nil
     var id: String { "\(kind):\(finding?.id ?? note?.id ?? 0)" }
 }
 struct InspectionWorkView: View {
@@ -43,7 +44,11 @@ struct InspectionWorkView: View {
                 BackButton(title: inspection.reference) { dismiss() }
                 SectionTitle(title: "Besikta", subtitle: inspection.address ?? "Adress saknas")
             }
-            if let state = model.state {
+            FieldLocalWork(path: path, open: { draft in editing = WorkEditorSelection(kind: draft.kind, draft: draft) }, viewScan: { id in
+                if let state = model.state { scanningRoom = store.fieldwork.addingLocalRooms(to: state, path: path).rooms.first { $0.id == id } }
+            })
+            if let serverState = model.state {
+                let state = store.fieldwork.addingLocalRooms(to: serverState, path: path)
                 workSummary(state)
                 if !state.started && state.canEdit {
                     Button { Task { await action("/start") } } label: { Label("Starta besiktningen", systemImage: "play.fill") }.buttonStyle(PrimaryButton()).accessibilityIdentifier("work.start")
@@ -93,10 +98,16 @@ struct InspectionWorkView: View {
             }
         }
         .preference(key: AppTabBarHiddenKey.self, value: true)
-        .task { await load(); if let node = initialRoomNode { roomID = model.state?.rooms.first { $0.nodeId == node }?.id } }
-        .refreshable { await load() }
+        .task {
+            await load(); if let node = initialRoomNode { roomID = model.state?.rooms.first { $0.nodeId == node }?.id }
+            if store.fieldwork.libraries[path] == nil { await store.fieldwork.loadLibrary(path) }
+            if model.state?.isOverlatelse == true && store.fieldwork.libraries[FieldworkStore.libraryKey(path, isNote: true)] == nil { await store.fieldwork.loadLibrary(path, isNote: true) }
+        }
+        .refreshable { await load(force: true) }
+        .onChange(of: store.fieldwork.archive.jobs.count) { _, _ in Task { await load() } }
+        .onChange(of: store.fieldwork.lastSynced) { _, _ in Task { await load() } }
         .sheet(item: $editing) { selection in
-            if let state = model.state { InspectionEntryEditor(path: path, state: state, roomID: roomID, kind: selection.kind, finding: selection.finding, note: selection.note) { await load() } }
+            if let state = model.state { InspectionEntryEditor(path: path, state: store.fieldwork.addingLocalRooms(to: state, path: path), roomID: roomID, kind: selection.kind, finding: selection.finding, note: selection.note, initialDraft: selection.draft) { await load() } }
         }
         .sheet(isPresented: $addingRoom) { if let state = model.state { WorkRoomEditor(path: path, types: state.roomTypes) { id in roomID = id; await load() } } }
         .fullScreenCover(item: $scanningRoom) { room in RoomScanView(path: path, room: room, canEdit: model.state?.canEdit == true) { await load() } }
@@ -202,8 +213,8 @@ struct InspectionWorkView: View {
                                 if finding.stopsWork { Label("Stoppar arbetet", systemImage: "hand.raised.fill").font(.caption.weight(.semibold)).foregroundStyle(NSP.amber) }
                             }
                         }.padding(.vertical, 4).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!state.canEdit).accessibilityIdentifier("work.finding.\(finding.id)")
-                    if state.canEdit { entryMenu(WorkEditorSelection(kind: "findings", finding: finding), title: "fel") }
+                    }.buttonStyle(.plain).disabled(!state.canEdit || store.fieldwork.pendingTarget(path, kind: "findings", id: finding.id)).accessibilityIdentifier("work.finding.\(finding.id)")
+                    if state.canEdit && !store.fieldwork.pendingTarget(path, kind: "findings", id: finding.id) { entryMenu(WorkEditorSelection(kind: "findings", finding: finding), title: "fel") }
                 }
                 if !finding.files.isEmpty { Divider(); files(finding.files) }
             }.padding(14)
@@ -223,8 +234,8 @@ struct InspectionWorkView: View {
                             }
                             if note.ftuEnabled { Label("Fortsatt teknisk utredning", systemImage: "magnifyingglass").font(.caption.weight(.semibold)).foregroundStyle(NSP.link) }
                         }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!state.canEdit).accessibilityIdentifier("work.note.\(note.id)")
-                    if state.canEdit { entryMenu(WorkEditorSelection(kind: "notes", note: note), title: "notering") }
+                    }.buttonStyle(.plain).disabled(!state.canEdit || store.fieldwork.pendingTarget(path, kind: "notes", id: note.id)).accessibilityIdentifier("work.note.\(note.id)")
+                    if state.canEdit && !store.fieldwork.pendingTarget(path, kind: "notes", id: note.id) { entryMenu(WorkEditorSelection(kind: "notes", note: note), title: "notering") }
                 }
                 if !note.files.isEmpty { Divider(); files(note.files) }
             }.padding(14)
@@ -266,10 +277,18 @@ struct InspectionWorkView: View {
     }
 
     private func roomName(_ id: Int?, state: InspectionWorkState) -> String { state.rooms.first { $0.id == id }?.name ?? "Okategoriserade" }
-    private func load() async { guard let api = store.client else { return }; await model.load(api: api, path: path, onError: store.handle) }
+    private func load(force: Bool = false) async {
+        guard let api = store.client else { return }
+        if !force, let cached = store.fieldwork.cachedState(path) { model.state = cached; model.error = nil }
+        if force || model.state == nil || (!store.fieldwork.isOffline && store.fieldwork.jobs(path).isEmpty) { await model.load(api: api, path: path, onError: store.handle) }
+        if let roomID { self.roomID = store.fieldwork.resolvedRoom(path, id: roomID) }
+    }
     private func action(_ endpoint: String, method: String = "POST") async {
         guard let api = store.client else { return }
-        do { let _: WorkMutationResponse = try await api.json(path + endpoint, method: method, body: [String: String]()); await load() }
+        do {
+            if endpoint == "/start" { try store.fieldwork.enqueueCommand(path: path, kind: .start); await load() }
+            else { let _: WorkMutationResponse = try await api.json(path + endpoint, method: method, body: [String: String]()); await load(force: true) }
+        }
         catch { model.error = error.localizedDescription; store.handle(error) }
     }
     private func preview(_ file: WorkspaceDocument) async {

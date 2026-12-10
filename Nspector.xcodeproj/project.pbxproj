@@ -54,6 +54,10 @@
 		E4D471B8FE49F60EC6C64ECC /* RoomScanViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */; };
 		39B714A45206EFC1CCC3D801 /* RoomVideoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C7C671C07FB7161E66C264 /* RoomVideoTests.swift */; };
 		A61C737E6BADB2DE62D1DDA9 /* RoomScanUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04115680E5167122145D31F1 /* RoomScanUITests.swift */; };
+		5DAAEA1C33B003AF6C2D7277 /* FieldworkModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0746739BDB6968A1B0278E7B /* FieldworkModels.swift */; };
+		6D60EB54D7FCE41F4FD4B85B /* FieldworkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E269A6D256F368A16A439CD /* FieldworkStore.swift */; };
+		79BE539A6FAFA0E84C0D604F /* FieldworkViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7AEDE2111581B954F35BD51 /* FieldworkViews.swift */; };
+		E6AF1B6C51D8436785A8341C /* FieldworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC208AC97E94BCA8D472D99 /* FieldworkTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -122,6 +126,10 @@
 		E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanViewer.swift; sourceTree = "<group>"; };
 		E9C7C671C07FB7161E66C264 /* RoomVideoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomVideoTests.swift; sourceTree = "<group>"; };
 		04115680E5167122145D31F1 /* RoomScanUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanUITests.swift; sourceTree = "<group>"; };
+		0746739BDB6968A1B0278E7B /* FieldworkModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkModels.swift; sourceTree = "<group>"; };
+		7E269A6D256F368A16A439CD /* FieldworkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkStore.swift; sourceTree = "<group>"; };
+		A7AEDE2111581B954F35BD51 /* FieldworkViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkViews.swift; sourceTree = "<group>"; };
+		ADC208AC97E94BCA8D472D99 /* FieldworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -182,6 +190,7 @@
 		822EC36C4B096B4CBB9C521A /* NspectorTests */ = {
 			isa = PBXGroup;
 			children = (
+				ADC208AC97E94BCA8D472D99 /* FieldworkTests.swift */,
 				BDCCD2D47F389B5AA8E78DC7 /* APIClientTests.swift */,
 				35A4C52827C754C7B31FD7AD /* ConversationTests.swift */,
 				D7544A36F8D0C64954E9CF64 /* WorkspaceDetailTests.swift */,
@@ -228,6 +237,9 @@
 				9A369D8943396F797E9DB906 /* InspectionEntryEditor.swift */,
 				6679D9F86783C3FC500C8B90 /* InspectionFinishView.swift */,
 				F3C8FE087C519AF1525E1B0E /* RoomScanView.swift */,
+				A7AEDE2111581B954F35BD51 /* FieldworkViews.swift */,
+				7E269A6D256F368A16A439CD /* FieldworkStore.swift */,
+				0746739BDB6968A1B0278E7B /* FieldworkModels.swift */,
 				E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */,
 				0AD580CD2D2DCA8B76C66E8C /* RoomVideoCapture.swift */,
 			);
@@ -378,6 +390,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E6AF1B6C51D8436785A8341C /* FieldworkTests.swift in Sources */,
 				BA23433BFC75C6321B23D322 /* APIClientTests.swift in Sources */,
 				FD17FACBE4C1A241B0B01CD0 /* ConversationTests.swift in Sources */,
 				011EE7210A9F613C48EC8239 /* WorkspaceDetailTests.swift in Sources */,
@@ -433,6 +446,9 @@
 				146078AD9F5FA0E719D19F12 /* InspectionEntryEditor.swift in Sources */,
 				E23F468351F114285C87516D /* InspectionFinishView.swift in Sources */,
 				43FF3E297EBB23C38F99D110 /* RoomScanView.swift in Sources */,
+				79BE539A6FAFA0E84C0D604F /* FieldworkViews.swift in Sources */,
+				6D60EB54D7FCE41F4FD4B85B /* FieldworkStore.swift in Sources */,
+				5DAAEA1C33B003AF6C2D7277 /* FieldworkModels.swift in Sources */,
 				E4D471B8FE49F60EC6C64ECC /* RoomScanViewer.swift in Sources */,
 				69123DF4073367A12B05FB29 /* RoomVideoCapture.swift in Sources */,
 			);
@@ -479,7 +495,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;
@@ -589,7 +605,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;

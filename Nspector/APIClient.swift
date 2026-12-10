@@ -10,6 +10,8 @@ struct APIClient {
     let server: URL
     var token: String?
     var session: URLSession = .shared
+    var fieldwork: FieldworkStore? = nil
+    var fieldworkScope: UUID? = nil
 
     static func serverURL(_ value: String) throws -> URL {
         guard let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -43,9 +45,19 @@ struct APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         }
-        let (data, response) = try await session.data(for: request)
-        try validate(data: data, response: response)
-        return data
+        if method == "GET", let fieldwork, await fieldwork.lease == fieldworkScope, await fieldwork.networkUnavailable, let saved = await fieldwork.cached(path, query: query) { return saved.data }
+        do {
+            let (data, response) = try await session.data(for: request)
+            try validate(data: data, response: response)
+            if method == "GET", let fieldwork, await fieldwork.lease == fieldworkScope { try? await fieldwork.record(data, path: path, query: query) }
+            return data
+        } catch {
+            if method == "GET", FieldNetworkError.isOffline(error), let fieldwork, await fieldwork.lease == fieldworkScope {
+                await fieldwork.usedOfflineCopy()
+                if let saved = await fieldwork.cached(path, query: query) { return saved.data }
+            }
+            throw error
+        }
     }
     func validate(data: Data, response: URLResponse) throws {
         guard let response = response as? HTTPURLResponse else { throw APIError(status: 0, message: "Servern svarade inte.") }
@@ -66,4 +78,17 @@ struct APIClient {
 private struct ServerError: Decodable {
     let message: String?
     let errors: [String: [String]]?
+}
+
+extension APIClient {
+    func fieldJSON<T: Decodable>(_ path: String, method: String, data: Data) async throws -> T {
+        var request = URLRequest(url: server.appendingPathComponent("api/mobile/v1/" + path))
+        request.httpMethod = method; request.httpBody = data; request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept"); request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (bytes, response) = try await session.data(for: request)
+        try validate(data: bytes, response: response)
+        let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(T.self, from: bytes)
+    }
 }

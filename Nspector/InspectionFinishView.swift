@@ -17,6 +17,9 @@ struct InspectionFinishView: View {
         Page {
             BackButton(title: "Besikta") { dismiss() }
             SectionTitle(title: "Granska & färdigställ", subtitle: inspection.reference + " · " + (inspection.address ?? ""))
+            if store.fieldwork.hasUnsent(path) {
+                EmptyCard(title: "Lokalt arbete återstår", message: "Spara dina utkast och synka alla uppgifter och bilder innan utlåtandet färdigställs.").accessibilityIdentifier("field.finish-blocked")
+            }
             if let review {
                 if review.publishing { Card { Label("Utlåtandet skapas…", systemImage: "hourglass").font(.headline).padding(20) }; Text("Besiktningen blir slutförd när PDF:en har skapats.").font(.subheadline).foregroundStyle(NSP.muted) }
                 else if review.status == "completed" {
@@ -43,7 +46,7 @@ struct InspectionFinishView: View {
                         }.padding(16)
                     }
                     Button { confirm = true } label: { Label(sending ? "Färdigställer…" : review.status == "completed" ? "Skapa ny PDF" : "Färdigställ besiktningen", systemImage: "checkmark.seal") }
-                        .buttonStyle(PrimaryButton()).disabled(sending || !review.hard.isEmpty).accessibilityIdentifier("work.finish")
+                        .buttonStyle(PrimaryButton()).disabled(sending || !review.hard.isEmpty || store.fieldwork.hasUnsent(path) || store.fieldwork.isOffline).accessibilityIdentifier("work.finish")
                 }
                 if review.locked { EmptyCard(title: "Utlåtandet är låst", message: "Det publicerade eller schemalagda utlåtandet måste öppnas som en ny version innan innehållet kan ändras.") }
             } else if error == nil { ProgressView("Kontrollerar underlaget…").frame(maxWidth: .infinity).padding() }
@@ -66,6 +69,7 @@ struct InspectionFinishView: View {
         do { review = try await api.request(path + "/review") } catch { if !Task.isCancelled { self.error = error.localizedDescription; store.handle(error) } }
     }
     private func finish() async {
+        guard !store.fieldwork.hasUnsent(path), !store.fieldwork.isOffline else { error = "Synka det lokala arbetet innan du färdigställer besiktningen."; return }
         guard let api = store.client else { return }; sending = true; error = nil; defer { sending = false }
         do { let _: WorkMutationResponse = try await api.json(path + "/finish", body: FinishPayload(confirmed: true, publishAnyway: review?.warn.isEmpty == false, publish: publish)); await load() }
         catch { self.error = error.localizedDescription; store.handle(error) }

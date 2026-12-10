@@ -5,30 +5,19 @@ import UIKit
 struct InspectionEntryEditor: View {
     @Environment(SessionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     let path: String
     let state: InspectionWorkState
     let kind: String
     let didSave: () async -> Void
-    @State private var savedID: Int?
-    @State private var requestID = UUID().uuidString
-    @State private var text: String
-    @State private var room: Int
-    @State private var classification: String
-    @State private var status: String
-    @State private var reason: String
-    @State private var risk: Bool
-    @State private var riskText: String
-    @State private var investigation: Bool
-    @State private var investigationText: String
-    @State private var ftuStatus: String
-    @State private var showInReport: Bool
-    @State private var stopsWork: Bool
-    @State private var requirement: String
-    @State private var amount: String
-    @State private var performedBy: String
-    @State private var dueDate: String
-    @State private var paidBy: String
-    @State private var photos: [PendingAttachment] = []
+    @State private var draft: FieldDraft
+    @State private var ready = false
+    @State private var submitted = false
+    @State private var lastSaved: Date?
+    @State private var showLibrary = false
+    @State private var chosenTemplate: FieldTemplate?
+    @State private var confirmTemplate = false
+    private let initialDraft: FieldDraft?
     @State private var selection: [PhotosPickerItem] = []
     @State private var camera = false
     @State private var importing = false
@@ -38,136 +27,153 @@ struct InspectionEntryEditor: View {
     @FocusState private var focused: TextPart?
     private enum TextPart { case description, risk, investigation }
     private var isNote: Bool { kind == "notes" }
-    private var extra: String? { state.classifications.first { $0.id == classification }?.extra }
-    private var canSave: Bool {
-        !saving && !importing && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= (isNote ? 5000 : 10000)
-        && (!isNote || (room != 0 && (!risk || !riskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) && (status == "noted" || !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)))
-        && (amount.isEmpty || Int(amount) != nil)
-    }
-    init(path: String, state: InspectionWorkState, roomID: Int?, kind: String, finding: WorkFinding?, note: WorkNote?, didSave: @escaping () async -> Void) {
-        self.path = path; self.state = state; self.kind = kind; self.didSave = didSave
-        _savedID = State(initialValue: finding?.id ?? note?.id)
-        _text = State(initialValue: finding?.note ?? note?.text ?? "")
-        _room = State(initialValue: finding?.errorGroupId ?? note?.errorGroupId ?? roomID ?? 0)
-        _classification = State(initialValue: finding?.type ?? state.defaultClassification ?? "")
-        _status = State(initialValue: finding?.status ?? note?.status ?? (kind == "notes" ? "noted" : "open"))
-        _reason = State(initialValue: note?.statusReason ?? "")
-        _risk = State(initialValue: note?.raEnabled ?? false); _riskText = State(initialValue: note?.raText ?? "")
-        _investigation = State(initialValue: note?.ftuEnabled ?? false); _investigationText = State(initialValue: note?.ftuText ?? "")
-        _ftuStatus = State(initialValue: note?.ftuStatus ?? "proposed"); _showInReport = State(initialValue: note?.showInReport ?? true)
-        _stopsWork = State(initialValue: finding?.stopsWork ?? false); _requirement = State(initialValue: finding?.requirement ?? "")
-        _amount = State(initialValue: finding?.amount.map(String.init) ?? "")
-        _performedBy = State(initialValue: finding?.investigation?.performedBy ?? ""); _dueDate = State(initialValue: finding?.investigation?.dueDate ?? ""); _paidBy = State(initialValue: finding?.investigation?.paidBy ?? "")
+    private var extra: String? { state.classifications.first { $0.id == draft.classification }?.extra }
+    private var canSave: Bool { ready && !saving && !importing && draft.isValid }
+    init(path: String, state: InspectionWorkState, roomID: Int?, kind: String, finding: WorkFinding?, note: WorkNote?, initialDraft: FieldDraft? = nil, didSave: @escaping () async -> Void) {
+        self.path = path; self.state = state; self.kind = kind; self.didSave = didSave; self.initialDraft = initialDraft
+        var value = FieldDraft(path: path, kind: kind)
+        value.savedId = finding?.id ?? note?.id; value.revision = finding?.revision ?? note?.revision
+        value.text = finding?.note ?? note?.text ?? ""; value.room = finding?.errorGroupId ?? note?.errorGroupId ?? roomID ?? 0
+        value.classification = finding?.type ?? state.defaultClassification ?? ""; value.status = finding?.status ?? note?.status ?? (kind == "notes" ? "noted" : "open")
+        value.reason = note?.statusReason ?? ""; value.risk = note?.raEnabled ?? false; value.riskText = note?.raText ?? ""
+        value.investigation = note?.ftuEnabled ?? false; value.investigationText = note?.ftuText ?? ""; value.ftuStatus = note?.ftuStatus ?? "proposed"; value.showInReport = note?.showInReport ?? true
+        value.stopsWork = finding?.stopsWork ?? false; value.requirement = finding?.requirement ?? ""; value.amount = finding?.amount.map(String.init) ?? ""
+        value.performedBy = finding?.investigation?.performedBy ?? ""; value.dueDate = finding?.investigation?.dueDate ?? ""; value.paidBy = finding?.investigation?.paidBy ?? ""
+        value.defectCatalogId = finding?.defectCatalogId; value.noteCatalogEntryId = note?.noteCatalogEntryId; value.title = note?.title
+        value.markBaseline(); _draft = State(initialValue: initialDraft ?? value)
     }
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Button { showLibrary = true } label: { Label(isNote ? "Välj ur noteringskatalogen" : "Välj standardfel eller egen feltext", systemImage: "text.book.closed") }.accessibilityIdentifier("entry.library")
+                    if store.fieldwork.libraries[FieldworkStore.libraryKey(path, isNote: isNote)] == nil { Text("Öppna besiktningen uppkopplad för att hämta biblioteket till enheten.").font(.caption).foregroundStyle(NSP.muted) }
+                }
                 Section("Plats") {
-                    Picker("Rum eller plats", selection: $room) {
+                    Picker("Rum eller plats", selection: $draft.room) {
                         Text(isNote ? "Välj rum" : "Okategoriserade").tag(0)
                         ForEach(state.rooms) { Text($0.name).tag($0.id) }
                     }.accessibilityIdentifier("entry.room")
                 }
                 Section(isNote ? "Notering" : "Felbeskrivning") {
-                    TextEditor(text: $text).focused($focused, equals: .description).frame(minHeight: 140).accessibilityIdentifier("entry.text")
-                    Text("\(text.count)/\(isNote ? 5000 : 10000)").font(.caption).foregroundStyle(NSP.muted)
+                    TextEditor(text: $draft.text).focused($focused, equals: .description).frame(minHeight: 140).accessibilityIdentifier("entry.text")
+                    Text("\(draft.text.count)/\(isNote ? 5000 : 10000)").font(.caption).foregroundStyle(NSP.muted)
                 }
                 if isNote { noteFields } else { findingFields }
                 Section("Bilder") {
                     HStack {
-                        PhotosPicker(selection: $selection, maxSelectionCount: max(1, 10 - photos.count), matching: .images) { Label("Bildbibliotek", systemImage: "photo.on.rectangle") }.disabled(photos.count >= 10)
+                        PhotosPicker(selection: $selection, maxSelectionCount: max(1, 10 - draft.photos.count), matching: .images) { Label("Bildbibliotek", systemImage: "photo.on.rectangle") }.disabled(draft.photos.count >= 10)
                         Spacer()
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) { Button { camera = true } label: { Label("Kamera", systemImage: "camera") }.disabled(photos.count >= 10) }
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) { Button { camera = true } label: { Label("Kamera", systemImage: "camera") }.disabled(draft.photos.count >= 10) }
                     }.buttonStyle(.borderless)
                     if importing { ProgressView("Förbereder bilder…") }
-                    ForEach(photos) { file in
+                    ForEach(draft.photos) { file in
                         HStack {
                             Label(file.name, systemImage: "photo").font(.subheadline).lineLimit(1)
                             Spacer()
                             Button { remove(file) } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).accessibilityLabel("Ta bort \(file.name)")
                         }
                     }
-                    Text("Bilderna laddas upp när du sparar. Högst 10 bilder, 25 MB per bild.").font(.caption).foregroundStyle(NSP.muted)
+                    Text("Bilderna sparas på enheten och laddas upp när anslutningen fungerar. Högst 10 bilder, 25 MB per bild.").font(.caption).foregroundStyle(NSP.muted)
                 }
                 if let error { Section { Text(error).foregroundStyle(.red).accessibilityIdentifier("entry.error") } }
             }
             .scrollDismissesKeyboard(.interactively)
-            .disabled(saving)
+            .disabled(saving || !ready)
             .navigationTitle(isNote ? "Notering" : "Fel").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Klar") { focused = nil }.accessibilityIdentifier("entry.keyboard.done") }
-                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { confirmDiscard = true }.disabled(saving) }
+                ToolbarItem(placement: .cancellationAction) { Button("Stäng") { do { try persist(); dismiss() } catch { self.error = error.localizedDescription } }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) { Button(saving ? "Sparar…" : "Spara") { Task { await save() } }.disabled(!canSave).accessibilityIdentifier("entry.save") }
             }
-            .confirmationDialog("Lämna utan att spara?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Lämna", role: .destructive) { for file in photos { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }; dismiss() }
+            .toolbar { ToolbarItem(placement: .bottomBar) {
+                HStack {
+                    if lastSaved != nil { Label("Utkast sparat på enheten", systemImage: "internaldrive").font(.caption).foregroundStyle(NSP.muted) }
+                    Spacer()
+                    Button("Kasta utkast", role: .destructive) { confirmDiscard = true }.disabled(!ready || saving)
+                }
+            } }
+            .confirmationDialog("Kasta det lokala utkastet?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Kasta utkast", role: .destructive) { do { try store.fieldwork.discardDraft(draft.id); submitted = true; dismiss() } catch { self.error = error.localizedDescription } }
                 Button("Fortsätt redigera", role: .cancel) {}
+            }
+            .sheet(isPresented: $showLibrary, onDismiss: {
+                if let template = chosenTemplate {
+                    if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { draft = template.applying(to: draft); chosenTemplate = nil }
+                    else { confirmTemplate = true }
+                }
+            }) { FieldLibraryPicker(path: path, isNote: isNote) { chosenTemplate = $0; showLibrary = false } }
+            .confirmationDialog("Ersätt den nuvarande beskrivningen?", isPresented: $confirmTemplate, titleVisibility: .visible) {
+                Button("Ersätt beskrivningen") { if let chosenTemplate { draft = chosenTemplate.applying(to: draft) }; chosenTemplate = nil }
+                Button("Behåll beskrivningen", role: .cancel) { chosenTemplate = nil }
             }
             .sheet(isPresented: $camera) { MessageCamera { image in Task { await addCameraImage(image) } }.ignoresSafeArea() }
             .onChange(of: selection) { _, selected in Task { await importPhotos(selected) } }
         }.interactiveDismissDisabled(true)
+            .task {
+                if let saved = initialDraft ?? store.fieldwork.recovered(draft) { draft = saved }
+                draft.room = store.fieldwork.resolvedRoom(path, id: draft.room)
+                ready = true
+                if store.fieldwork.libraries[FieldworkStore.libraryKey(path, isNote: isNote)] == nil { await store.fieldwork.loadLibrary(path, isNote: isNote) }
+            }
+            .onChange(of: draft) { _, _ in do { try persist() } catch { self.error = error.localizedDescription } }
+            .onDisappear { if ready && !submitted { try? persist() } }
+            .onChange(of: scenePhase) { _, phase in if phase != .active { do { try persist() } catch { self.error = error.localizedDescription } } }
+
     }
     @ViewBuilder private var findingFields: some View {
         Section("Klassning") {
-            Picker("Klassning", selection: $classification) {
+            Picker("Klassning", selection: $draft.classification) {
                 Text("Ingen klassning").tag("")
                 ForEach(state.classifications) { Text("\($0.id) · \($0.name)").tag($0.id) }
             }.accessibilityIdentifier("entry.classification")
-            Picker("Status", selection: $status) {
+            Picker("Status", selection: $draft.status) {
                 Text("Ej åtgärdat").tag("open"); Text("Åtgärdat och godkänt").tag("approved"); Text("Inväntar granskning").tag("pending"); Text("Ej godkänd åtgärd").tag("rejected"); Text("Delvis åtgärdat").tag("partly_resolved"); Text("Omklassificerat").tag("reclassified"); Text("Under diskussion").tag("under_discussion"); Text("Hanteras mellan parterna").tag("handled_between_parties")
             }
-            Toggle("Stoppar arbetet", isOn: $stopsWork)
-            TextField("Så ska det vara (valfritt)", text: $requirement, axis: .vertical)
+            Toggle("Stoppar arbetet", isOn: $draft.stopsWork)
+            TextField("Så ska det vara (valfritt)", text: $draft.requirement, axis: .vertical)
         }
-        if extra == "belopp" || !amount.isEmpty { Section("Belopp") { TextField("Belopp i kronor", text: $amount).keyboardType(.numberPad) } }
-        if extra == "utredning" || !performedBy.isEmpty {
+        if extra == "belopp" || !draft.amount.isEmpty { Section("Belopp") { TextField("Belopp i kronor", text: $draft.amount).keyboardType(.numberPad) } }
+        if extra == "utredning" || !draft.performedBy.isEmpty {
             Section("Särskild utredning") {
-                TextField("Utförs av", text: $performedBy)
-                TextField("Senast, ÅÅÅÅ-MM-DD", text: $dueDate).autocorrectionDisabled()
-                TextField("Bekostas av", text: $paidBy)
+                TextField("Utförs av", text: $draft.performedBy)
+                TextField("Senast, ÅÅÅÅ-MM-DD", text: $draft.dueDate).autocorrectionDisabled()
+                TextField("Bekostas av", text: $draft.paidBy)
             }
         }
     }
     @ViewBuilder private var noteFields: some View {
         Section("Omfattning") {
-            Picker("Besiktigat", selection: $status) {
+            Picker("Besiktigat", selection: $draft.status) {
                 Text("Noterat").tag("noted"); Text("Delvis besiktigat").tag("partial"); Text("Ej besiktigat").tag("not_inspected")
             }
-            if status != "noted" { TextField("Skäl till begränsningen", text: $reason, axis: .vertical).accessibilityIdentifier("entry.reason") }
-            Toggle("Visa i utlåtandet", isOn: $showInReport)
+            if draft.status != "noted" { TextField("Skäl till begränsningen", text: $draft.reason, axis: .vertical).accessibilityIdentifier("entry.reason") }
+            Toggle("Visa i utlåtandet", isOn: $draft.showInReport)
         }
         Section("Riskanalys") {
-            Toggle("Riskanalys", isOn: $risk).accessibilityIdentifier("entry.risk")
-            if risk { TextEditor(text: $riskText).focused($focused, equals: .risk).frame(minHeight: 90).accessibilityIdentifier("entry.risk-text"); Text("Beskriv risken och varför den bedöms finnas.").font(.caption).foregroundStyle(NSP.muted) }
+            Toggle("Riskanalys", isOn: $draft.risk).accessibilityIdentifier("entry.risk")
+            if draft.risk { TextEditor(text: $draft.riskText).focused($focused, equals: .risk).frame(minHeight: 90).accessibilityIdentifier("entry.risk-text"); Text("Beskriv risken och varför den bedöms finnas.").font(.caption).foregroundStyle(NSP.muted) }
         }
         Section("Fortsatt teknisk utredning") {
-            Toggle("Föreslå utredning", isOn: $investigation)
-            if investigation {
-                TextEditor(text: $investigationText).focused($focused, equals: .investigation).frame(minHeight: 90)
-                Picker("Utredningens status", selection: $ftuStatus) { Text("Föreslagen").tag("proposed"); Text("Beställd").tag("ordered"); Text("Utförd").tag("done") }
+            Toggle("Föreslå utredning", isOn: $draft.investigation)
+            if draft.investigation {
+                TextEditor(text: $draft.investigationText).focused($focused, equals: .investigation).frame(minHeight: 90)
+                Picker("Utredningens status", selection: $draft.ftuStatus) { Text("Föreslagen").tag("proposed"); Text("Beställd").tag("ordered"); Text("Utförd").tag("done") }
             }
         }
     }
+    private func persist() throws {
+        guard ready, !submitted else { return }
+        var copy = draft; copy.updatedAt = Date()
+        try store.fieldwork.saveDraft(copy); lastSaved = Date()
+    }
     private func save() async {
-        guard let api = store.client, canSave else { return }
-        saving = true; error = nil
+        guard canSave else { return }; saving = true; error = nil
         defer { saving = false }
         do {
-            let endpoint = path + "/\(kind)" + (savedID.map { "/\($0)" } ?? "")
-            let response: WorkMutationResponse
-            if isNote {
-                response = try await api.json(endpoint, method: savedID == nil ? "POST" : "PATCH", body: WorkNotePayload(requestId: requestID, errorGroupId: room, text: text, status: status, statusReason: reason, raEnabled: risk, raText: riskText, ftuEnabled: investigation, ftuText: investigationText, ftuStatus: ftuStatus, showInReport: showInReport))
-            } else {
-                response = try await api.json(endpoint, method: savedID == nil ? "POST" : "PATCH", body: WorkFindingPayload(requestId: requestID, note: text, type: classification.isEmpty ? nil : classification, errorGroupId: room == 0 ? nil : room, status: status, stopsWork: stopsWork, requirement: requirement, amount: Int(amount), investigation: extra == "utredning" || !performedBy.isEmpty ? WorkInvestigation(performedBy: performedBy, dueDate: dueDate.isEmpty ? nil : dueDate, paidBy: paidBy) : nil))
-            }
-            savedID = response.savedID ?? savedID
-            guard let savedID else { throw APIError(status: 0, message: "Posten kunde inte identifieras. Uppdatera listan innan du försöker igen.") }
-            while let file = photos.first {
-                _ = try await api.uploadInspectionPhoto(path + "/\(kind)/\(savedID)/photos", file: file)
-                remove(file)
-            }
+            try persist(); try store.fieldwork.submit(draft); submitted = true
             await didSave(); dismiss()
-        } catch { self.error = (savedID != nil && !photos.isEmpty ? "Texten är sparad. Återstående bilder kunde inte laddas upp. Försök spara igen.\n" : "") + error.localizedDescription; store.handle(error) }
+        } catch { self.error = error.localizedDescription }
     }
     private func importPhotos(_ selected: [PhotosPickerItem]) async {
         importing = true; defer { importing = false; selection = [] }
@@ -186,10 +192,18 @@ struct InspectionEntryEditor: View {
         } catch { self.error = error.localizedDescription }
     }
     private func accept(_ file: PendingAttachment) throws {
-        guard photos.count < 10, ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].contains(file.mime), file.size <= 25 * 1024 * 1024 else { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()); throw APIError(status: 0, message: "Välj högst 10 bilder på maximalt 25 MB per bild.") }
-        photos.append(file)
+        guard draft.photos.count < 10, ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].contains(file.mime), file.size <= 25 * 1024 * 1024 else { throw APIError(status: 0, message: "Välj högst 10 bilder på maximalt 25 MB per bild.") }
+        let local = try store.fieldwork.adopt(file)
+        var next = draft; next.photos.append(local)
+        do { try store.fieldwork.saveDraft(next); draft = next }
+        catch { store.fieldwork.clean([local]); throw error }
+        if (try? store.fieldwork.fileURL(local)) != file.url { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
     }
-    private func remove(_ file: PendingAttachment) { photos.removeAll { $0.id == file.id }; try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+    private func remove(_ file: FieldFile) {
+        var next = draft; next.photos.removeAll { $0.id == file.id }
+        do { try store.fieldwork.saveDraft(next); draft = next; store.fieldwork.clean([file]) }
+        catch { self.error = error.localizedDescription }
+    }
 }
 
 struct WorkRoomEditor: View {
@@ -220,13 +234,11 @@ struct WorkRoomEditor: View {
         }.interactiveDismissDisabled(saving)
     }
     private func save() async {
-        guard let api = store.client else { return }; saving = true; defer { saving = false }
-        do {
-            var body = ["name": name, "section": section, "floor": floor]; if !type.isEmpty { body["type"] = type }
-            let response: WorkMutationResponse = try await api.request(path + "/rooms", method: "POST", body: body)
-            guard let id = response.id else { return }; await saved(id); dismiss()
-        } catch { self.error = error.localizedDescription; store.handle(error) }
+        saving = true; defer { saving = false }
+        do { let id = try store.fieldwork.enqueueRoom(path: path, name: name, type: type, section: section, floor: floor); await saved(id); dismiss() }
+        catch { self.error = error.localizedDescription }
     }
+
 }
 struct WorkRoomReviewEditor: View {
     @Environment(SessionStore.self) private var store
@@ -251,13 +263,14 @@ struct WorkRoomReviewEditor: View {
             }.navigationTitle("Genomgång av plats").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() }.disabled(saving) }
-                    ToolbarItem(placement: .confirmationAction) { Button("Spara") { Task { await save() } }.disabled(saving || (status != "no_remarks" && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)) }
+                    ToolbarItem(placement: .confirmationAction) { Button("Spara") { Task { await save() } }.disabled(saving || (status != "no_remarks" && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || note.count > 2000) }
                 }
         }.interactiveDismissDisabled(saving)
     }
     private func save() async {
-        guard let api = store.client else { return }; saving = true; defer { saving = false }
-        do { let _: WorkMutationResponse = try await api.request(path + "/rooms/\(room.id)/status", method: "PATCH", body: ["status": status, "status_note": note]); await saved(); dismiss() }
-        catch { self.error = error.localizedDescription; store.handle(error) }
+        saving = true; defer { saving = false }
+        do { try store.fieldwork.enqueueCommand(path: path, kind: .roomStatus, room: room, body: ["status": status, "status_note": note]); await saved(); dismiss() }
+        catch { self.error = error.localizedDescription }
     }
+
 }
