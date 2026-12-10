@@ -17,6 +17,8 @@ private final class TestURLProtocol: URLProtocol {
     private static var savedWork: [String: Any]?
     private static var savedChecklist: [String: Any]?
     private static var savedMessages: [[String: Any]]?
+    private static var mimerMessages: [[String: Any]] = []
+    private static var mimerFailedOnce = false
 
     override func startLoading() {
         Self.lock.lock()
@@ -29,7 +31,25 @@ private final class TestURLProtocol: URLProtocol {
         var responseCode = 200
         var contentType = "application/json"
         var data: Data
-        if path.contains("/work") && !path.contains("/files/") {
+        if path.contains("/mimer") {
+            let budget: [String: Any] = ["percent": 12, "warn": false, "exceeded": false, "resets_at": "2027-01-01"]
+            if ProcessInfo.processInfo.environment["NSPECTOR_TEST_MIMER_DISABLED"] == "1" {
+                responseCode = 404; data = Data(#"{"message":"Unavailable"}"#.utf8)
+            } else if method == "POST" && ProcessInfo.processInfo.environment["NSPECTOR_TEST_MIMER_FAILURE"] == "1" && !Self.mimerFailedOnce {
+                Self.mimerFailedOnce = true; responseCode = 503; data = Data(#"{"message":"Mimer kunde inte svara just nu. Försök igen."}"#.utf8)
+            } else if method == "POST" {
+                let body = Self.bodyData(request).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+                let first = Self.mimerMessages.count + 1
+                let answer = "Projektet på Lovisagatan 2 har två registrerade fel. Kontrollera golvbrunnen och dörrens tätning."
+                Self.mimerMessages.append(["id": first, "role": "user", "content": body["message"] ?? "", "project_id": body["project_id"] ?? NSNull()])
+                Self.mimerMessages.append(["id": first + 1, "role": "assistant", "content": answer, "sources": ["Projektet", "Fellistan"], "project_id": body["project_id"] ?? NSNull()])
+                data = try! JSONSerialization.data(withJSONObject: ["user_message_id": first, "message_id": first + 1, "message": answer, "sources": ["Projektet", "Fellistan"], "choices": ["Vilka fel återstår?", "Hjälp mig formulera en feltext"], "budget": budget, "read_only": true])
+            } else {
+                let project = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "project_id" })?.value.flatMap(Int.init)
+                let messages = Self.mimerMessages.filter { project == nil || $0["project_id"] as? Int == project }
+                data = try! JSONSerialization.data(withJSONObject: ["messages": messages, "budget": budget, "read_only": true])
+            }
+        } else if path.contains("/work") && !path.contains("/files/") {
             if Self.savedWork == nil {
                 Self.savedWork = try! JSONSerialization.jsonObject(with: Data(Self.fixtures["work"]!.utf8)) as? [String: Any]
                 var findings = Self.savedWork!["findings"] as! [[String: Any]]

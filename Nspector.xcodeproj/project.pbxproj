@@ -58,6 +58,12 @@
 		6D60EB54D7FCE41F4FD4B85B /* FieldworkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E269A6D256F368A16A439CD /* FieldworkStore.swift */; };
 		79BE539A6FAFA0E84C0D604F /* FieldworkViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7AEDE2111581B954F35BD51 /* FieldworkViews.swift */; };
 		E6AF1B6C51D8436785A8341C /* FieldworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC208AC97E94BCA8D472D99 /* FieldworkTests.swift */; };
+		6BCE6047965743C08CC7BCEF /* MimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56297BFB6AE24F4CA78A867A /* MimerModels.swift */; };
+		0E0835E4A2CC41DFB0C5F2A8 /* MimerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84928961B2014AB3B8E02F8A /* MimerStore.swift */; };
+		4C01E99DC23B49FB959FFA5F /* MimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C65440D8724482830E7BA1 /* MimerView.swift */; };
+		750011667CD2463D9C9AC6A7 /* MimerContextPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 166D3618605445F7B5D8BC34 /* MimerContextPicker.swift */; };
+		CFC95239FF0948ED86B2A959 /* MimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B40245EE8E498AADD2D66F /* MimerTests.swift */; };
+		893ED818A4514171A67CB83E /* MimerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BCAB12CEC24D23921C482F /* MimerUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -130,6 +136,12 @@
 		7E269A6D256F368A16A439CD /* FieldworkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkStore.swift; sourceTree = "<group>"; };
 		A7AEDE2111581B954F35BD51 /* FieldworkViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkViews.swift; sourceTree = "<group>"; };
 		ADC208AC97E94BCA8D472D99 /* FieldworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldworkTests.swift; sourceTree = "<group>"; };
+		56297BFB6AE24F4CA78A867A /* MimerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimerModels.swift; sourceTree = "<group>"; };
+		84928961B2014AB3B8E02F8A /* MimerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimerStore.swift; sourceTree = "<group>"; };
+		33C65440D8724482830E7BA1 /* MimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimerView.swift; sourceTree = "<group>"; };
+		166D3618605445F7B5D8BC34 /* MimerContextPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimerContextPicker.swift; sourceTree = "<group>"; };
+		27B40245EE8E498AADD2D66F /* MimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimerTests.swift; sourceTree = "<group>"; };
+		16BCAB12CEC24D23921C482F /* MimerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimerUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -190,6 +202,7 @@
 		822EC36C4B096B4CBB9C521A /* NspectorTests */ = {
 			isa = PBXGroup;
 			children = (
+				27B40245EE8E498AADD2D66F /* MimerTests.swift */,
 				ADC208AC97E94BCA8D472D99 /* FieldworkTests.swift */,
 				BDCCD2D47F389B5AA8E78DC7 /* APIClientTests.swift */,
 				35A4C52827C754C7B31FD7AD /* ConversationTests.swift */,
@@ -238,6 +251,10 @@
 				6679D9F86783C3FC500C8B90 /* InspectionFinishView.swift */,
 				F3C8FE087C519AF1525E1B0E /* RoomScanView.swift */,
 				A7AEDE2111581B954F35BD51 /* FieldworkViews.swift */,
+				166D3618605445F7B5D8BC34 /* MimerContextPicker.swift */,
+				33C65440D8724482830E7BA1 /* MimerView.swift */,
+				84928961B2014AB3B8E02F8A /* MimerStore.swift */,
+				56297BFB6AE24F4CA78A867A /* MimerModels.swift */,
 				7E269A6D256F368A16A439CD /* FieldworkStore.swift */,
 				0746739BDB6968A1B0278E7B /* FieldworkModels.swift */,
 				E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */,
@@ -251,6 +268,7 @@
 			children = (
 				FF558C555ACA88693E1B8AA4 /* LoginUITests.swift */,
 				04115680E5167122145D31F1 /* RoomScanUITests.swift */,
+				16BCAB12CEC24D23921C482F /* MimerUITests.swift */,
 				B67AC7A542CE2E6716CBF7A3 /* WorkspaceNavigationUITests.swift */,
 			);
 			path = NspectorUITests;
@@ -390,6 +408,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CFC95239FF0948ED86B2A959 /* MimerTests.swift in Sources */,
 				E6AF1B6C51D8436785A8341C /* FieldworkTests.swift in Sources */,
 				BA23433BFC75C6321B23D322 /* APIClientTests.swift in Sources */,
 				FD17FACBE4C1A241B0B01CD0 /* ConversationTests.swift in Sources */,
@@ -405,6 +424,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				893ED818A4514171A67CB83E /* MimerUITests.swift in Sources */,
 				E9B2537CDE7A5116059DBBF7 /* LoginUITests.swift in Sources */,
 				A61C737E6BADB2DE62D1DDA9 /* RoomScanUITests.swift in Sources */,
 				0332245B4610A43BD1E0B444 /* WorkspaceNavigationUITests.swift in Sources */,
@@ -415,6 +435,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				750011667CD2463D9C9AC6A7 /* MimerContextPicker.swift in Sources */,
+				4C01E99DC23B49FB959FFA5F /* MimerView.swift in Sources */,
+				0E0835E4A2CC41DFB0C5F2A8 /* MimerStore.swift in Sources */,
+				6BCE6047965743C08CC7BCEF /* MimerModels.swift in Sources */,
 				B8540A33F39AB08EF747AEA9 /* APIClient.swift in Sources */,
 				40836553FB5349AD8757A3D9 /* HomeView.swift in Sources */,
 				538605345C2C8ABF6F5E580B /* InspectionDetailView.swift in Sources */,
@@ -495,7 +519,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;
@@ -605,7 +629,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;

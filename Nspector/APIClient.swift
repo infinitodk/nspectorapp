@@ -66,7 +66,7 @@ struct APIClient {
             let message = switch response.statusCode {
             case 401: "Din session har gått ut. Logga in igen."
             case 403: "Du saknar behörighet att visa detta."
-            case 429: "För många försök. Vänta en stund och försök igen."
+            case 429: payload?.message ?? "För många försök. Vänta en stund och försök igen."
             default: payload?.errors?.values.sorted(by: { $0.joined() < $1.joined() }).first?.first ?? payload?.message ?? "Något gick fel (\(response.statusCode))."
             }
             throw APIError(status: response.statusCode, message: message)

@@ -1,12 +1,12 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable {
-    case overview, inspections, projects, messages
+    case overview, inspections, mimer, projects, messages
     var title: String {
-        switch self { case .overview: "Översikt"; case .inspections: "Besiktningar"; case .projects: "Projekt"; case .messages: "Meddelanden" }
+        switch self { case .overview: "Översikt"; case .inspections: "Besiktningar"; case .projects: "Projekt"; case .messages: "Meddelanden"; case .mimer: "Mimer" }
     }
     var icon: String {
-        switch self { case .overview: "square.grid.2x2"; case .inspections: "checklist"; case .projects: "folder"; case .messages: "bubble.left" }
+        switch self { case .overview: "square.grid.2x2"; case .inspections: "checklist"; case .projects: "folder"; case .messages: "bubble.left"; case .mimer: "sparkles" }
     }
 }
 
@@ -38,6 +38,7 @@ struct HomeView: View {
     @State private var projectFilter = "all"
     @State private var hideTabBar = false
     @State private var navigation = AppNavigationStore()
+    @State private var mimer = MimerStore()
     @State private var hasUnsavedChanges = false
     @State private var pendingTab: AppTab?
     @Environment(SessionStore.self) private var store
@@ -55,6 +56,7 @@ struct HomeView: View {
                     case .inspections: InspectionsView(initialFilter: inspectionFilter)
                     case .projects: ProjectsView(initialFilter: projectFilter)
                     case .messages: MessagesView()
+                    case .mimer: MimerView(model: mimer)
                     }
                 }
                 .navigationDestination(for: AppWorkspaceRoute.self) { workspaceDestination($0) }
@@ -77,6 +79,7 @@ struct HomeView: View {
         .onPreferenceChange(WorkspaceUnsavedChangesKey.self) { hasUnsavedChanges = $0 }
         .onChange(of: store.selectedSpace?.id) { _, _ in
             navigation.reset(); hideTabBar = false; hasUnsavedChanges = false
+            if let api = store.client, let user = store.account, let space = store.selectedSpace { mimer.configure(api: api, userID: user.id, spaceID: space.id) }
             inspectionFilter = "all"; projectFilter = "all"
         }
         .confirmationDialog("Lämna utan att spara?", isPresented: Binding(get: { pendingTab != nil }, set: { if !$0 { pendingTab = nil } }), titleVisibility: .visible) {
