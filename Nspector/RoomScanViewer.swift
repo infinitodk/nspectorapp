@@ -70,6 +70,7 @@ struct RoomScanViewer: View {
     @State private var loadingModel = false
     @State private var downloadingVideo: Int?
     @State private var playbackTask: Task<Void, Never>?
+    @State private var failedVideo: RoomScanMedia?
     @State private var playback: RoomPlayback?
     @State private var error: String?
     private var currentModel: RoomScanMedia? { media.first { $0.kind == "model" && $0.captureId == scan?.captureId } }
@@ -104,7 +105,10 @@ struct RoomScanViewer: View {
                 }
             }
             if downloadingVideo != nil { ProgressView("Hämtar rumsfilmen…").font(.subheadline) }
-            if let error { LoadErrorView(message: error) { Task { await loadModel() } } }
+            if let error { LoadErrorView(message: error) {
+                if let failedVideo { playbackTask = Task { await play(failedVideo, local: nil) } }
+                else { Task { await loadModel() } }
+            } }
         }
         .task(id: currentModel?.id) { await loadModel() }
         .sheet(item: $playback, onDismiss: {}) { item in
@@ -131,7 +135,8 @@ struct RoomScanViewer: View {
         do {
             let url = try await api.downloadAttachment(path + "/files/\(media.id)", name: media.name, timeout: 180)
             if Task.isCancelled { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()); return }
+            failedVideo = nil; error = nil
             playback = RoomPlayback(url: url, removeAfterPlayback: true)
-        } catch { self.error = error.localizedDescription; store.handle(error) }
+        } catch { if !Task.isCancelled { failedVideo = media; self.error = error.localizedDescription; store.handle(error) } }
     }
 }

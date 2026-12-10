@@ -246,7 +246,7 @@ struct RoomScanView: View {
                             } else if !RoomScanningCapability.supported {
                                 EmptyCard(title: "LiDAR krävs för att skanna", message: "Skanna med en iPhone eller iPad som har LiDAR. Du kan fortsätta lägga till rum manuellt och se sparade skanningar på den här enheten.").accessibilityIdentifier("roomscan.unsupported")
                             }
-                            if let error = model.error ?? saveError { Text(error).font(.subheadline).foregroundStyle(.red) }
+                            if let error = saveError ?? model.error { Text(error).font(.subheadline).foregroundStyle(.red) }
                         }.padding(20)
                     }.background(NSP.background).accessibilityIdentifier("roomscan.content")
                 }
