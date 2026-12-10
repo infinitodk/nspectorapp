@@ -92,10 +92,10 @@ struct FilterChips: View {
                             .foregroundStyle(selection == option.0 ? .white : NSP.ink)
                             .background(selection == option.0 ? NSP.navy : .white, in: Capsule())
                             .overlay(Capsule().stroke(selection == option.0 ? NSP.navy : NSP.line, lineWidth: 1))
-                    }.buttonStyle(.plain).accessibilityAddTraits(selection == option.0 ? .isSelected : [])
+                    }.buttonStyle(.plain).accessibilityIdentifier("filter.\(option.0)").accessibilityAddTraits(selection == option.0 ? .isSelected : [])
                 }
             }
-        }
+        }.accessibilityIdentifier("filter.options")
     }
 }
 

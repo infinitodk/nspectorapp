@@ -6,7 +6,7 @@ struct ProjectsView: View {
     @State private var search = ""
     @State private var filter: String
     init(initialFilter: String = "all") { _filter = State(initialValue: initialFilter) }
-    private var loadKey: String { "\(search):\(filter)" }
+    private var loadKey: String { "\(store.selectedSpace?.id ?? 0):\(search):\(filter)" }
     var body: some View {
         NavigationStack {
             Page {
@@ -20,7 +20,7 @@ struct ProjectsView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(data.items) { project in
                                 NavigationLink {
-                                    ProjectDetailView(project: project)
+                                    ProjectDetailView(id: project.id, spaceID: store.selectedSpace!.id)
                                 } label: {
                                     HStack(spacing: 12) {
                                         VStack(alignment: .leading, spacing: 4) {
@@ -50,30 +50,6 @@ struct ProjectsView: View {
     private func load(reset: Bool = true) async {
         guard let api = store.client, let space = store.selectedSpace else { return }
         await data.load(api: api, path: "\(space.id)/projects", query: [URLQueryItem(name: "q", value: search), URLQueryItem(name: "filter", value: filter)], reset: reset, onError: store.handle)
-    }
-}
-
-struct ProjectDetailView: View {
-    let project: Project
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        Page {
-            BackButton(title: "Projekt") { dismiss() }
-            Text(project.reference).font(.system(size: 13, weight: .semibold)).foregroundStyle(NSP.muted)
-            Text(project.address ?? "Adress saknas").font(.system(size: 28, weight: .bold)).foregroundStyle(NSP.navy)
-            StatusPill(label: project.statusLabel, kind: project.status)
-            Card {
-                VStack(alignment: .leading, spacing: 14) {
-                    LabeledContent("Kund", value: project.customer ?? "Ej angiven")
-                    Divider()
-                    LabeledContent("Ansvarig", value: project.inspector ?? "Ej tilldelad")
-                }.font(.system(size: 14)).padding(16)
-            }
-            NavigationLink {
-                ConversationView(route: ConversationRoute(kind: "project", id: project.id))
-            } label: { Label("Meddelanden", systemImage: "bubble.left.and.bubble.right") }.buttonStyle(PrimaryButton())
-            Link(destination: project.webUrl) { Label("Öppna hela projektet på webben", systemImage: "arrow.up.right.square") }.buttonStyle(PrimaryButton())
-        }
     }
 }
 

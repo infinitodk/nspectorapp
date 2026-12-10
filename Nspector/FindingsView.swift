@@ -9,9 +9,12 @@ struct FindingsView: View {
     @State private var selectedRoom: Int?
     @State private var error: String?
     @State private var isLoading = false
+    init(inspection: Inspection, spaceID: Int, initialRoom: Int? = nil) {
+        self.inspection = inspection; self.spaceID = spaceID; _selectedRoom = State(initialValue: initialRoom)
+    }
     private var findings: [Finding] {
         guard let response else { return [] }
-        return response.findings.filter { selectedRoom == nil || $0.nodeId == selectedRoom }
+        return response.findings(in: selectedRoom)
     }
     var body: some View {
         Page {
@@ -30,7 +33,7 @@ struct FindingsView: View {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                         roomButton(id: nil, name: "Alla platser", count: response.findings.count)
                         ForEach(response.rooms) { room in
-                            roomButton(id: room.id, name: room.name, count: response.findings.filter { $0.nodeId == room.id }.count)
+                            roomButton(id: room.id, name: room.name, count: response.findings(in: room.id).count)
                         }
                     }
                 }
@@ -58,11 +61,11 @@ struct FindingsView: View {
                         }
                     }
                 }
-                if !response.notes.isEmpty {
+                if !response.notes(in: selectedRoom).isEmpty {
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Noteringar").font(.system(size: 16, weight: .bold))
-                            ForEach(response.notes) { note in
+                            ForEach(response.notes(in: selectedRoom)) { note in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(note.room ?? "Notering").font(.system(size: 13, weight: .semibold)).foregroundStyle(NSP.muted)
                                     Text(note.text).font(.system(size: 15))

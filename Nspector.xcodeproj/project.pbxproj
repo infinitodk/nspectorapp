@@ -7,11 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		011EE7210A9F613C48EC8239 /* WorkspaceDetailTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7544A36F8D0C64954E9CF64 /* WorkspaceDetailTests.swift */; };
 		036DCFD995F5835075844136 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CBC6AEB8F2E27E6C47D6E852 /* Foundation.framework */; };
 		0797C38684582888B55F3004 /* NativeMessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4307D4BD16A5AF1802AA003 /* NativeMessagesView.swift */; };
 		173E78979784D8D8C2481FD1 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 833ABF02D5C62BBDE9B824A2 /* DashboardView.swift */; };
 		207DD1CDCFE9949A7125D73C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CBC6AEB8F2E27E6C47D6E852 /* Foundation.framework */; };
 		30EC92088B0B8D5C329C94E7 /* ConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 140BCCC6213CB29852A9F255 /* ConversationView.swift */; };
+		403C98DD5ABF8E66995D624C /* WorkspaceDetailModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFDE564CB54D69DA52D34F31 /* WorkspaceDetailModels.swift */; };
 		40836553FB5349AD8757A3D9 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FFDD8836D66C94B0D1A8D4 /* HomeView.swift */; };
 		4587F9DE0FF28662C8550A9B /* MessageFileImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0484327834AFEE5A135F7730 /* MessageFileImport.swift */; };
 		538605345C2C8ABF6F5E580B /* InspectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8F784334E0A43CC887B90B /* InspectionDetailView.swift */; };
@@ -21,6 +23,8 @@
 		686BA6D0FEEEC935589D2108 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CBC6AEB8F2E27E6C47D6E852 /* Foundation.framework */; };
 		6AA8C34870DD70A82BDC4C75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B6BCF3BE012235072BA335CF /* Assets.xcassets */; };
 		7C5EAC764C5DA42F3F13B1C1 /* TestNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A533E019A5EA5A57EFB634F /* TestNetwork.swift */; };
+		ADFF2B56AFE4D2539F027EF4 /* InspectionChecklistsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D258FD4BC7E5D5AF0ECDC042 /* InspectionChecklistsView.swift */; };
+		AFEDAADF112AEBDE0E126C1E /* WorkspaceDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4707846EBC0AFA0F40BA2CF /* WorkspaceDetailViews.swift */; };
 		B329FF7C34E694F78A473D4C /* MessageTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B973FAAD1AE155B8A3BF627 /* MessageTransport.swift */; };
 		B448B820D7C351DE7EFE354F /* AppConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8146A0197A794DAE49379273 /* AppConfiguration.swift */; };
 		B75F3605E9DE1B154E2B7163 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAFBFA4DE31F91E829889F35 /* Models.swift */; };
@@ -81,7 +85,11 @@
 		CBC6AEB8F2E27E6C47D6E852 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		CFA5B49C49FD5658D35E2123 /* Nspector.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nspector.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D12F10C7609A605ED073DD68 /* NspectorUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NspectorUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D258FD4BC7E5D5AF0ECDC042 /* InspectionChecklistsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InspectionChecklistsView.swift; sourceTree = "<group>"; };
 		D4307D4BD16A5AF1802AA003 /* NativeMessagesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeMessagesView.swift; sourceTree = "<group>"; };
+		D7544A36F8D0C64954E9CF64 /* WorkspaceDetailTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceDetailTests.swift; sourceTree = "<group>"; };
+		DFDE564CB54D69DA52D34F31 /* WorkspaceDetailModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceDetailModels.swift; sourceTree = "<group>"; };
+		F4707846EBC0AFA0F40BA2CF /* WorkspaceDetailViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceDetailViews.swift; sourceTree = "<group>"; };
 		FAFBFA4DE31F91E829889F35 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		FF558C555ACA88693E1B8AA4 /* LoginUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -146,6 +154,7 @@
 			children = (
 				BDCCD2D47F389B5AA8E78DC7 /* APIClientTests.swift */,
 				35A4C52827C754C7B31FD7AD /* ConversationTests.swift */,
+				D7544A36F8D0C64954E9CF64 /* WorkspaceDetailTests.swift */,
 			);
 			path = NspectorTests;
 			sourceTree = "<group>";
@@ -175,6 +184,9 @@
 				11784FCB48FA20B6AE3EEC11 /* ConversationStore.swift */,
 				2B973FAAD1AE155B8A3BF627 /* MessageTransport.swift */,
 				15E886B276D5641422967714 /* MessageModels.swift */,
+				DFDE564CB54D69DA52D34F31 /* WorkspaceDetailModels.swift */,
+				F4707846EBC0AFA0F40BA2CF /* WorkspaceDetailViews.swift */,
+				D258FD4BC7E5D5AF0ECDC042 /* InspectionChecklistsView.swift */,
 			);
 			path = Nspector;
 			sourceTree = "<group>";
@@ -323,6 +335,7 @@
 			files = (
 				BA23433BFC75C6321B23D322 /* APIClientTests.swift in Sources */,
 				FD17FACBE4C1A241B0B01CD0 /* ConversationTests.swift in Sources */,
+				011EE7210A9F613C48EC8239 /* WorkspaceDetailTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -359,6 +372,9 @@
 				55076E187556701631FA88AA /* ConversationStore.swift in Sources */,
 				B329FF7C34E694F78A473D4C /* MessageTransport.swift in Sources */,
 				BF9D4C4F3C16CBCE5E0EC8BD /* MessageModels.swift in Sources */,
+				403C98DD5ABF8E66995D624C /* WorkspaceDetailModels.swift in Sources */,
+				AFEDAADF112AEBDE0E126C1E /* WorkspaceDetailViews.swift in Sources */,
+				ADFF2B56AFE4D2539F027EF4 /* InspectionChecklistsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -403,7 +419,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;
@@ -512,7 +528,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;

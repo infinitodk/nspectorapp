@@ -65,6 +65,6 @@ struct InspectionRow: View {
                 Text(inspection.shortDate).font(.system(size: 12)).foregroundStyle(NSP.muted)
                     .multilineTextAlignment(.trailing)
             }
-        }.padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 72)
+        }.padding(.horizontal, 16).padding(.vertical, 13).frame(minHeight: 72).contentShape(Rectangle())
     }
 }

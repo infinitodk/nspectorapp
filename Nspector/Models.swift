@@ -37,6 +37,16 @@ struct Inspection: Decodable, Identifiable {
     var customer: String? = nil
     var webUrl: URL? = nil
 
+    var projectId: Int? = nil
+    var canViewProject: Bool? = nil
+    var canEdit: Bool? = nil
+    var canViewParties: Bool? = nil
+    var duration: Int? = nil
+    var documentsCount: Int? = nil
+    var checklistsCount: Int? = nil
+    var parties: [ProjectParty]? = nil
+    var team: [WorkspaceMember]? = nil
+
     var shortDate: String {
         guard let displayDate else { return "Ej bokad" }
         let parser = DateFormatter()
@@ -102,7 +112,8 @@ struct Project: Decodable, Identifiable {
     let status: String
     let inspector: String?
     let webUrl: URL
-    var statusLabel: String {
+    var statusLabel: String { Self.label(for: status) }
+    static func label(for status: String) -> String {
         switch status {
         case "new": "Nytt"
         case "planned": "Planerat"
@@ -139,6 +150,7 @@ struct Room: Decodable, Identifiable {
     let name: String
     let parentId: Int?
     let type: String
+    var errorGroupId: Int? = nil
 }
 
 struct Finding: Decodable, Identifiable {
@@ -155,6 +167,7 @@ struct InspectionNote: Decodable, Identifiable {
     let room: String?
     let text: String
     let status: String
+    var errorGroupId: Int? = nil
 }
 
 struct FindingsResponse: Decodable {
