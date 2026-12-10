@@ -31,7 +31,7 @@ struct NspectorApp: App {
             .environment(store)
             .tint(NSP.link)
             .foregroundStyle(NSP.ink)
-            .preferredColorScheme(.light)
+            .preferredColorScheme(store.account == nil && !store.isRestoring ? .dark : .light)
         }
     }
 }

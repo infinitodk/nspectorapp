@@ -16,16 +16,22 @@ final class LoginUITests: XCTestCase {
 
     func testLoginHasBrandingAndNoServerSelector() {
         let app = app()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Ett system."].exists)
+        XCTAssertFalse(app.buttons["Serverinställningar"].exists)
+        capture("19-animated-welcome", app: app)
+        app.buttons["login.email"].tap()
         let login = app.buttons["login.submit"]
         XCTAssertTrue(login.waitForExistence(timeout: 10))
         XCTAssertFalse(login.isEnabled)
         XCTAssertTrue(app.staticTexts["Välkommen till Nspector."].exists)
-        XCTAssertFalse(app.buttons["Serverinställningar"].exists)
-        capture("01-login", app: app)
+        capture("20-animated-email-login", app: app)
     }
 
     func testDesignedScreensLoadAndNavigate() {
         let app = app()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10))
+        app.buttons["login.email"].tap()
         let email = app.textFields["namn@foretag.se"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
         email.tap(); email.typeText("ios@example.com")
@@ -54,6 +60,8 @@ final class LoginUITests: XCTestCase {
     }
     func testNativeConversationReplyAndSMSConfirmation() {
         let app = app()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10))
+        app.buttons["login.email"].tap()
         let email = app.textFields["namn@foretag.se"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
         email.tap(); email.typeText("ios@example.com")
@@ -102,6 +110,8 @@ final class LoginUITests: XCTestCase {
 
     func testProjectInspectionPlacesDocumentsAndChecklistStayNative() {
         let app = app()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10))
+        app.buttons["login.email"].tap()
         let email = app.textFields["namn@foretag.se"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
         email.tap(); email.typeText("ios@example.com")
@@ -156,6 +166,20 @@ final class LoginUITests: XCTestCase {
         app.buttons["checklist.complete.1"].tap()
         XCTAssertTrue(app.staticTexts["Slutförd"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testEmailFormCanReturnToWelcomeWithoutLosingAddress() {
+        let app = app()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10))
+        app.buttons["login.email"].tap()
+        let email = app.textFields["login.email.field"]
+        XCTAssertTrue(email.waitForExistence(timeout: 10))
+        email.tap(); email.typeText("anna@example.com")
+        app.buttons["login.back"].tap()
+        XCTAssertTrue(app.buttons["login.email"].waitForExistence(timeout: 10))
+        app.buttons["login.email"].tap()
+        XCTAssertEqual(app.textFields["login.email.field"].value as? String, "anna@example.com")
+        XCTAssertFalse(app.buttons["login.submit"].isEnabled)
     }
 
 }
