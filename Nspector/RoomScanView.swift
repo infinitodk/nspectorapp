@@ -7,6 +7,7 @@ struct RoomScanData: Codable {
     var version = 1
     let capturedAt: String
     let surfaces: [RoomScanSurface]
+    var captureId: String? = nil
     var walls: [RoomScanSurface] { surfaces.filter { $0.kind == "wall" } }
 }
 struct RoomScanSurface: Codable, Identifiable {
@@ -40,6 +41,21 @@ enum RoomScanningCapability {
     }
 }
 
+struct LocalRoomScanMedia: Identifiable {
+    let kind: String
+    let file: PendingAttachment
+    var id: UUID { file.id }
+}
+struct RoomScanMedia: Decodable, Identifiable {
+    let id: Int
+    let kind: String
+    let name: String
+    let mime: String
+    let size: Int
+    let captureId: String
+    var createdAt: String? = nil
+}
+
 @MainActor @Observable
 final class RoomScanModel {
     var view: RoomCaptureView?
@@ -47,40 +63,107 @@ final class RoomScanModel {
     var processing = false
     var result: RoomScanData?
     var hasNewCapture = false
+    var media: [LocalRoomScanMedia] = []
     var error: String?
+    var recording: RoomVideoCapture?
+    private(set) var captureId = UUID().uuidString
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    private var videoTask: Task<URL, Error>?
+    private var directory: URL?
+    private var generation = UUID()
     private var delegate: ScanCaptureDelegate?
-    func start() async {
+    var modelURL: URL? { media.first { $0.kind == "model" }?.file.url }
+    var videoURL: URL? { media.first { $0.kind == "video" }?.file.url }
+
+    func start(withVideo: Bool = false, narration: Bool = false) async {
         guard RoomScanningCapability.supported else { error = "Den här enheten saknar stöd för LiDAR-skanning."; return }
         guard await AVCaptureDevice.requestAccess(for: .video) else { error = "Tillåt kameraåtkomst i Inställningar för att skanna ett rum."; return }
-        guard UIApplication.shared.applicationState == .active else { return }
-        result = nil; hasNewCapture = false; error = nil; processing = false
-        let capture = RoomCaptureView(frame: .zero)
-        delegate = ScanCaptureDelegate { [weak self] room, error in
-            guard let self else { return }
-            self.scanning = false; self.processing = false
-            if let error { self.error = error.localizedDescription; return }
-            guard let room else { return }
-            let groups: [(String, [CapturedRoom.Surface])] = [("wall", room.walls), ("door", room.doors), ("window", room.windows), ("opening", room.openings)]
-            var surfaces: [RoomScanSurface] = []
-            for group in groups {
-                for source in group.1 {
-                    let surface = RoomScanSurface(id: source.identifier, kind: group.0, width: source.dimensions.x, height: source.dimensions.y, transform: source.transform)
-                    if surface.isValid { surfaces.append(surface) }
-                }
-            }
-            guard surfaces.contains(where: { $0.kind == "wall" }), surfaces.count <= 256 else { self.error = "Inga användbara väggar hittades, eller rummet blev för stort. Försök skanna ett mindre rum."; return }
-            self.hasNewCapture = true
-            self.result = RoomScanData(capturedAt: ISO8601DateFormatter().string(from: Date()), surfaces: surfaces)
+        if withVideo && narration {
+            guard await AVAudioApplication.requestRecordPermission() else { error = "Tillåt mikrofonåtkomst i Inställningar eller stäng av mikrofonen för att skanna utan röst."; return }
         }
-        capture.delegate = delegate
-        view = capture; scanning = true
-        capture.captureSession.run(configuration: RoomCaptureSession.Configuration())
+        guard UIApplication.shared.applicationState == .active else { return }
+        cancel()
+        let token = generation
+        error = nil
+        do {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("room-capture-" + UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            self.directory = directory
+            let capture = RoomCaptureView(frame: .zero)
+            if withVideo {
+                let orientation = (UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive } as? UIWindowScene)?.interfaceOrientation ?? .portrait
+                recording = try RoomVideoCapture(session: capture.captureSession.arSession, directory: directory, narration: narration, orientation: orientation) { [weak self] in self?.finish() }
+            }
+            delegate = ScanCaptureDelegate { [weak self] room, error in Task { await self?.received(room, error: error, token: token) } }
+            capture.delegate = delegate
+            view = capture; scanning = true
+            capture.captureSession.run(configuration: RoomCaptureSession.Configuration())
+        } catch { cancel(); self.error = error.localizedDescription }
     }
-    func finish() { guard scanning, !processing else { return }; processing = true; view?.captureSession.stop(pauseARSession: true) }
-    func cancel() {
-        view?.delegate = nil
+    func finish() {
+        guard scanning, !processing else { return }
+        processing = true
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "FinishRoomCapture") { [weak self] in self?.endBackgroundTask() }
+        if let recording { videoTask = Task { try await recording.finish() } }
         view?.captureSession.stop(pauseARSession: true)
+    }
+    private func received(_ room: CapturedRoom?, error: Error?, token: UUID) async {
+        guard generation == token else { return }
+        defer { if generation == token { endBackgroundTask() } }
+        guard error == nil, let room, let directory else {
+            if videoTask == nil, let recording { videoTask = Task { try await recording.finish() } }
+            processing = true
+            let (clip, warning) = await recordedFile()
+            guard generation == token else { return }
+            media = clip.map { [$0] } ?? []; hasNewCapture = !media.isEmpty
+            scanning = false; processing = false; recording = nil; videoTask = nil
+            self.error = (error?.localizedDescription ?? "Rummet kunde inte bearbetas.") + (clip == nil ? (warning.map { " " + $0 } ?? "") : " Filmen finns kvar och kan sparas utan en ny plan.")
+            return
+        }
+        if !processing, let recording { videoTask = Task { try await recording.finish() } }
+        processing = true
+        let groups: [(String, [CapturedRoom.Surface])] = [("wall", room.walls), ("door", room.doors), ("window", room.windows), ("opening", room.openings)]
+        let surfaces = groups.flatMap { kind, sources in sources.map { RoomScanSurface(id: $0.identifier, kind: kind, width: $0.dimensions.x, height: $0.dimensions.y, transform: $0.transform) } }.filter(\.isValid)
+        guard surfaces.contains(where: { $0.kind == "wall" }), surfaces.count <= 256 else {
+            await received(nil, error: APIError(status: 0, message: "Inga användbara väggar hittades. Försök skanna ett mindre rum."), token: token)
+            return
+        }
+        var files: [LocalRoomScanMedia] = []
+        var warnings: [String] = []
+        let modelURL = directory.appendingPathComponent("Rum.usdz")
+        do {
+            try await Task.detached(priority: .userInitiated) { try room.export(to: modelURL, exportOptions: .mesh) }.value
+            files.append(try localFile(modelURL, kind: "model", mime: "model/vnd.usdz+zip"))
+        } catch { warnings.append("3D-exporten misslyckades. Planen kan fortfarande sparas.") }
+        let (clip, warning) = await recordedFile()
+        if let clip { files.append(clip) }
+        if let warning { warnings.append(warning) }
+        guard generation == token else { try? FileManager.default.removeItem(at: directory); return }
+        result = RoomScanData(capturedAt: ISO8601DateFormatter().string(from: Date()), surfaces: surfaces, captureId: captureId)
+        media = files; hasNewCapture = true; scanning = false; processing = false
+        self.error = warnings.isEmpty ? nil : warnings.joined(separator: "\n")
+        recording = nil; self.videoTask = nil
+    }
+    private func recordedFile() async -> (LocalRoomScanMedia?, String?) {
+        guard let videoTask else { return (nil, nil) }
+        do { return (try localFile(try await videoTask.value, kind: "video", mime: "video/mp4"), nil) }
+        catch { return (nil, "Videon kunde inte färdigställas: " + error.localizedDescription) }
+    }
+    private func endBackgroundTask() {
+        if backgroundTask != .invalid { UIApplication.shared.endBackgroundTask(backgroundTask); backgroundTask = .invalid }
+    }
+    private func localFile(_ url: URL, kind: String, mime: String) throws -> LocalRoomScanMedia {
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size > 0, size <= RoomVideoSettings.maximumBytes else { throw APIError(status: 0, message: "Filen måste vara mindre än 64 MB.") }
+        return LocalRoomScanMedia(kind: kind, file: PendingAttachment(url: url, name: kind == "model" ? "Rum.usdz" : "Rumsfilm.mp4", mime: mime, size: size))
+    }
+    func cancel() {
+        generation = UUID(); captureId = UUID().uuidString; endBackgroundTask()
+        recording?.cancel(); recording = nil; videoTask?.cancel(); videoTask = nil
+        view?.delegate = nil; view?.captureSession.stop(pauseARSession: true)
         view = nil; delegate = nil; scanning = false; processing = false
+        if let directory { try? FileManager.default.removeItem(at: directory) }
+        directory = nil; media = []; result = nil; hasNewCapture = false
     }
 }
 @objc(NspectorRoomCaptureDelegate)
@@ -111,20 +194,35 @@ struct RoomScanView: View {
     @State private var model = RoomScanModel()
     @State private var saving = false
     @State private var saveError: String?
+    @State private var recordVideo = true
+    @State private var recordVoice = true
+    @State private var confirmDiscard = false
+    @State private var confirmRescan = false
+    @State private var saveMessage = "Sparar…"
     var body: some View {
         NavigationStack {
             Group {
                 if model.scanning, let view = model.view {
                     RoomCaptureSurface(view: view).ignoresSafeArea(edges: .bottom)
                         .safeAreaInset(edge: .bottom) {
-                            Button { model.finish() } label: { Label(model.processing ? "Bearbetar rummet…" : "Avsluta skanningen", systemImage: "checkmark") }.buttonStyle(PrimaryButton()).disabled(model.processing).padding(20).background(.ultraThinMaterial)
+                            VStack(spacing: 10) {
+                                if let recording = model.recording, !model.processing {
+                                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                        HStack { Circle().fill(.red).frame(width: 8, height: 8); Text("REC " + String(format: "%02d:%02d", Int(recording.elapsed) / 60, Int(recording.elapsed) % 60)).monospacedDigit(); Spacer(); Label(recordVoice ? "Mikrofon på" : "Utan mikrofon", systemImage: recordVoice ? "mic.fill" : "mic.slash") }.font(.caption.weight(.semibold))
+                                    }
+                                }
+                                Button { model.finish() } label: { Label(model.processing ? "Bearbetar rum och film…" : "Avsluta skanningen", systemImage: "checkmark") }.buttonStyle(PrimaryButton()).disabled(model.processing)
+                            }.padding(20).background(.ultraThinMaterial)
                         }
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
                             SectionTitle(title: room.name, subtitle: "Rumsskanning med LiDAR")
-                            if let scan = model.result ?? room.roomScan {
-                                RoomScanPlan(scan: scan).frame(height: 300).background(.white, in: RoundedRectangle(cornerRadius: 16))
+                            let scan = model.hasNewCapture ? model.result : room.roomScan
+                            if scan != nil || model.videoURL != nil || !(room.scanMedia ?? []).isEmpty {
+                                RoomScanViewer(path: path, scan: scan, media: room.scanMedia ?? [], localModel: model.modelURL, localVideo: model.videoURL).id(scan?.captureId ?? scan?.capturedAt ?? model.captureId)
+                            }
+                            if let scan {
                                 Text("\(scan.walls.count) väggar · \(scan.surfaces.filter { $0.kind == "door" }.count) dörrar · \(scan.surfaces.filter { $0.kind == "window" }.count) fönster").font(.subheadline).foregroundStyle(NSP.muted)
                                 Card {
                                     VStack(alignment: .leading, spacing: 10) {
@@ -133,30 +231,58 @@ struct RoomScanView: View {
                                     }.font(.subheadline).padding(16)
                                 }
                                 Text("Måtten är ungefärliga. Kontrollmät där exakt mått behövs.").font(.caption).foregroundStyle(NSP.muted)
-                                if canEdit && model.hasNewCapture { Button(saving ? "Sparar…" : "Spara skanning på rummet") { Task { await save(scan) } }.buttonStyle(PrimaryButton()).disabled(saving).accessibilityIdentifier("roomscan.save") }
                             }
+                            if canEdit && model.hasNewCapture { Button(saving ? saveMessage : "Spara skanning på rummet") { Task { await save(scan) } }.buttonStyle(PrimaryButton()).disabled(saving).accessibilityIdentifier("roomscan.save") }
                             if canEdit && RoomScanningCapability.supported {
                                 EmptyCard(title: "Skanna väggar och öppningar", message: "Rör telefonen långsamt runt rummet och följ anvisningarna. Skanningen sparar en plan med väggar, dörrar, fönster och mått på det här rummet.")
-                                Button { Task { await model.start() } } label: { Label(model.result == nil ? "Starta LiDAR-skanning" : "Skanna igen", systemImage: "viewfinder") }.buttonStyle(PrimaryButton()).disabled(saving)
+                                Card {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        Toggle("Filma medan du skannar", isOn: $recordVideo).accessibilityIdentifier("roomscan.record-video")
+                                        if recordVideo { Toggle("Spela in min röst", isOn: $recordVoice).accessibilityIdentifier("roomscan.record-voice") }
+                                        Text("Beskriv rummet och dina iakttagelser medan du går. Upp till 3 minuter per film. Modellen och filmen sparas internt på rummet när du väljer Spara.").font(.caption).foregroundStyle(NSP.muted)
+                                    }.padding(16)
+                                }
+                                Button { if model.hasNewCapture { confirmRescan = true } else { Task { await model.start(withVideo: recordVideo, narration: recordVoice) } } } label: { Label(model.result == nil ? "Starta LiDAR-skanning" : "Skanna igen", systemImage: "viewfinder") }.buttonStyle(PrimaryButton()).disabled(saving)
                             } else if !RoomScanningCapability.supported {
                                 EmptyCard(title: "LiDAR krävs för att skanna", message: "Skanna med en iPhone eller iPad som har LiDAR. Du kan fortsätta lägga till rum manuellt och se sparade skanningar på den här enheten.").accessibilityIdentifier("roomscan.unsupported")
                             }
                             if let error = model.error ?? saveError { Text(error).font(.subheadline).foregroundStyle(.red) }
                         }.padding(20)
-                    }.background(NSP.background)
+                    }.background(NSP.background).accessibilityIdentifier("roomscan.content")
                 }
             }
             .navigationTitle("Skanna rum").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Stäng") { model.cancel(); dismiss() }.disabled(saving) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Stäng") { if model.scanning || model.hasNewCapture { confirmDiscard = true } else { model.cancel(); dismiss() } }.disabled(saving || model.processing) } }
         }
-        .task { model.result = room.roomScan }
         .onDisappear { model.cancel() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active && model.scanning { model.cancel(); model.error = "Skanningen avbröts när appen lämnades. Starta en ny skanning när du är redo." } }
-        .interactiveDismissDisabled(model.scanning || saving)
+        .onChange(of: scenePhase) { _, phase in if phase == .background && model.scanning { model.finish() } }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
+            if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue, model.scanning { model.finish() }
+        }
+        .interactiveDismissDisabled(model.scanning || model.processing || model.hasNewCapture || saving)
+        .confirmationDialog("Lämna utan att spara skanningen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Kasta skanningen", role: .destructive) { model.cancel(); dismiss() }
+            Button("Fortsätt", role: .cancel) {}
+        }
+        .confirmationDialog("Ersätt den osparade skanningen?", isPresented: $confirmRescan, titleVisibility: .visible) {
+            Button("Skanna igen", role: .destructive) { Task { await model.start(withVideo: recordVideo, narration: recordVoice) } }
+            Button("Avbryt", role: .cancel) {}
+        }
     }
-    private func save(_ scan: RoomScanData) async {
+    private func save(_ scan: RoomScanData?) async {
         guard let api = store.client else { return }; saving = true; saveError = nil; defer { saving = false }
-        do { let _: WorkMutationResponse = try await api.json(path + "/rooms/\(room.id)/scan", method: "PUT", body: scan); await saved(); dismiss() }
+        do {
+            let captureId = scan?.captureId ?? model.captureId
+            for item in model.media {
+                saveMessage = item.kind == "model" ? "Laddar upp 3D-modellen…" : "Laddar upp rumsfilmen…"
+                let _: RoomScanMedia = try await api.uploadRoomScanMedia(path + "/rooms/\(room.id)/scan/files", item: item, captureId: captureId)
+            }
+            if let scan {
+                saveMessage = "Sparar planen…"
+                let _: WorkMutationResponse = try await api.json(path + "/rooms/\(room.id)/scan", method: "PUT", body: scan)
+            }
+            await saved(); dismiss()
+        }
         catch { saveError = error.localizedDescription; store.handle(error) }
     }
 }

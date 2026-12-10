@@ -55,8 +55,9 @@ extension APIClient {
         return try decoder.decode(SendMessageResponse.self, from: data)
     }
 
-    func downloadAttachment(_ path: String, name: String) async throws -> URL {
-        let (temporary, response) = try await session.download(for: messageRequest(path))
+    func downloadAttachment(_ path: String, name: String, timeout: TimeInterval = 30) async throws -> URL {
+        var request = messageRequest(path); request.timeoutInterval = timeout
+        let (temporary, response) = try await session.download(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let data = (try? Data(contentsOf: temporary)) ?? Data()
             try? FileManager.default.removeItem(at: temporary)
@@ -109,5 +110,36 @@ extension APIClient {
         let (data, response) = try await session.upload(for: request, fromFile: temporary)
         try validate(data: data, response: response)
         return try JSONDecoder().decode(WorkMutationResponse.self, from: data)
+    }
+}
+
+extension APIClient {
+    func uploadRoomScanMedia(_ path: String, item: LocalRoomScanMedia, captureId: String) async throws -> RoomScanMedia {
+        let file = item.file
+        guard ["model", "video"].contains(item.kind), file.size > 0, file.size <= RoomVideoSettings.maximumBytes else { throw APIError(status: 0, message: "Rumsfilen måste vara mindre än 64 MB.") }
+        let boundary = "Nspector-\(UUID().uuidString)"
+        let temporary = try await Task.detached {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".multipart")
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            let output = try FileHandle(forWritingTo: url)
+            do {
+                for (key, value) in ["kind": item.kind, "client_upload_id": file.id.uuidString, "capture_id": captureId] {
+                    try output.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".utf8))
+                }
+                let name = file.name.replacingOccurrences(of: "\"", with: "_").replacingOccurrences(of: "\r", with: "_").replacingOccurrences(of: "\n", with: "_")
+                try output.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\nContent-Type: \(file.mime)\r\n\r\n".utf8))
+                let input = try FileHandle(forReadingFrom: file.url); defer { try? input.close() }
+                while let data = try input.read(upToCount: 65_536), !data.isEmpty { try output.write(contentsOf: data) }
+                try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8)); try output.close()
+                return url
+            } catch { try? output.close(); try? FileManager.default.removeItem(at: url); throw error }
+        }.value
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        var request = messageRequest(path, method: "POST"); request.timeoutInterval = 300
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await session.upload(for: request, fromFile: temporary)
+        try validate(data: data, response: response)
+        let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(RoomScanMedia.self, from: data)
     }
 }

@@ -173,11 +173,11 @@ struct InspectionWorkView: View {
                 Button { scanningRoom = room } label: {
                     HStack(spacing: 11) {
                         Image(systemName: "viewfinder").font(.system(size: 18)).frame(width: 21)
-                        Text(room.roomScan == nil ? "Skanna rum med LiDAR" : "Visa rumsskanning").font(.subheadline.weight(.medium))
+                        Text(room.roomScan == nil && (room.scanMedia ?? []).isEmpty ? "Skanna rum med LiDAR" : "Visa rumsskanning").font(.subheadline.weight(.medium))
                         Spacer(minLength: 4)
                         Image(systemName: "arrow.up.right").font(.caption)
                     }.foregroundStyle(NSP.link).padding(14).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(!state.canEdit && room.roomScan == nil).accessibilityIdentifier("work.scan-room")
+                }.buttonStyle(.plain).disabled(!state.canEdit && room.roomScan == nil && (room.scanMedia ?? []).isEmpty).accessibilityIdentifier("work.scan-room")
             }
         }
     }

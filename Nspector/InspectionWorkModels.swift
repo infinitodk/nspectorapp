@@ -30,6 +30,7 @@ struct WorkRoom: Decodable, Identifiable {
     let present: Bool
     var nodeId: Int? = nil
     var roomScan: RoomScanData? = nil
+    var scanMedia: [RoomScanMedia]? = nil
     var reviewLabel: String {
         switch status { case "no_remarks": "Utan anmärkning"; case "partial": "Delvis besiktigat"; case "not_inspected": "Ej besiktigat"; default: "Ej genomgånget" }
     }

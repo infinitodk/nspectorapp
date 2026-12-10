@@ -50,6 +50,10 @@
 		272A21CE48D3256E7914ACDB /* WorkspaceNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE40D570AB3A42A94DA84C /* WorkspaceNavigation.swift */; };
 		013567FE4B0683053439AD14 /* WorkspaceNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 126E6709B258E6BF1A3E90E3 /* WorkspaceNavigationTests.swift */; };
 		0332245B4610A43BD1E0B444 /* WorkspaceNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67AC7A542CE2E6716CBF7A3 /* WorkspaceNavigationUITests.swift */; };
+		69123DF4073367A12B05FB29 /* RoomVideoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD580CD2D2DCA8B76C66E8C /* RoomVideoCapture.swift */; };
+		E4D471B8FE49F60EC6C64ECC /* RoomScanViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */; };
+		39B714A45206EFC1CCC3D801 /* RoomVideoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C7C671C07FB7161E66C264 /* RoomVideoTests.swift */; };
+		A61C737E6BADB2DE62D1DDA9 /* RoomScanUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04115680E5167122145D31F1 /* RoomScanUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -114,6 +118,10 @@
 		86FE40D570AB3A42A94DA84C /* WorkspaceNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceNavigation.swift; sourceTree = "<group>"; };
 		126E6709B258E6BF1A3E90E3 /* WorkspaceNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceNavigationTests.swift; sourceTree = "<group>"; };
 		B67AC7A542CE2E6716CBF7A3 /* WorkspaceNavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceNavigationUITests.swift; sourceTree = "<group>"; };
+		0AD580CD2D2DCA8B76C66E8C /* RoomVideoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomVideoCapture.swift; sourceTree = "<group>"; };
+		E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanViewer.swift; sourceTree = "<group>"; };
+		E9C7C671C07FB7161E66C264 /* RoomVideoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomVideoTests.swift; sourceTree = "<group>"; };
+		04115680E5167122145D31F1 /* RoomScanUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomScanUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +187,7 @@
 				D7544A36F8D0C64954E9CF64 /* WorkspaceDetailTests.swift */,
 				DEA4FEDFDC8391DADB61843A /* LoginAnimationTests.swift */,
 				50963C886710CB93C5284C1C /* InspectionWorkTests.swift */,
+				E9C7C671C07FB7161E66C264 /* RoomVideoTests.swift */,
 				126E6709B258E6BF1A3E90E3 /* WorkspaceNavigationTests.swift */,
 			);
 			path = NspectorTests;
@@ -219,6 +228,8 @@
 				9A369D8943396F797E9DB906 /* InspectionEntryEditor.swift */,
 				6679D9F86783C3FC500C8B90 /* InspectionFinishView.swift */,
 				F3C8FE087C519AF1525E1B0E /* RoomScanView.swift */,
+				E8F3856CF282B08E07E13FFF /* RoomScanViewer.swift */,
+				0AD580CD2D2DCA8B76C66E8C /* RoomVideoCapture.swift */,
 			);
 			path = Nspector;
 			sourceTree = "<group>";
@@ -227,6 +238,7 @@
 			isa = PBXGroup;
 			children = (
 				FF558C555ACA88693E1B8AA4 /* LoginUITests.swift */,
+				04115680E5167122145D31F1 /* RoomScanUITests.swift */,
 				B67AC7A542CE2E6716CBF7A3 /* WorkspaceNavigationUITests.swift */,
 			);
 			path = NspectorUITests;
@@ -371,6 +383,7 @@
 				011EE7210A9F613C48EC8239 /* WorkspaceDetailTests.swift in Sources */,
 				24132AE3737B834568FAC3E0 /* LoginAnimationTests.swift in Sources */,
 				0B4EF9BE473D210BA1AD8C70 /* InspectionWorkTests.swift in Sources */,
+				39B714A45206EFC1CCC3D801 /* RoomVideoTests.swift in Sources */,
 				013567FE4B0683053439AD14 /* WorkspaceNavigationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -380,6 +393,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E9B2537CDE7A5116059DBBF7 /* LoginUITests.swift in Sources */,
+				A61C737E6BADB2DE62D1DDA9 /* RoomScanUITests.swift in Sources */,
 				0332245B4610A43BD1E0B444 /* WorkspaceNavigationUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -419,6 +433,8 @@
 				146078AD9F5FA0E719D19F12 /* InspectionEntryEditor.swift in Sources */,
 				E23F468351F114285C87516D /* InspectionFinishView.swift in Sources */,
 				43FF3E297EBB23C38F99D110 /* RoomScanView.swift in Sources */,
+				E4D471B8FE49F60EC6C64ECC /* RoomScanViewer.swift in Sources */,
+				69123DF4073367A12B05FB29 /* RoomVideoCapture.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -463,11 +479,12 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Ta bilder och skanna rum för att dokumentera dina besiktningar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Ta bilder, filma och skanna rum för att dokumentera dina besiktningar.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Spela in din röst när du filmar och skannar ett rum i besiktningen.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -572,11 +589,12 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 832FG435R7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = nspector;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Ta bilder och skanna rum för att dokumentera dina besiktningar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Ta bilder, filma och skanna rum för att dokumentera dina besiktningar.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Spela in din röst när du filmar och skannar ett rum i besiktningen.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
